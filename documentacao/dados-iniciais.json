@@ -1,0 +1,46 @@
+
+{
+    "predios": {
+        "mecatronica": {
+            "id": "mecatronica",
+            "nome": "Prédio Mecatrônica",
+            "ativo": true
+        },
+        "automotiva": {
+            "id": "automotiva",
+            "nome": "Prédio Automotiva",
+            "ativo": true
+        }
+    },
+    "cursos": {
+        "automotiva": {
+            "id": "automotiva",
+            "nome": "Automotiva",
+            "ativo": true
+        },
+        "mecanica": {
+            "id": "mecanica",
+            "nome": "Mecânica",
+            "ativo": true
+        },
+        "mecatronica": {
+            "id": "mecatronica",
+            "nome": "Mecatrônica",
+            "ativo": true
+        }
+    },
+    "turnos": {
+        "tarde": {
+            "id": "tarde",
+            "nome": "Tarde",
+            "descricao": "Aprendizagem técnica",
+            "ativo": true
+        },
+        "noite": {
+            "id": "noite",
+            "nome": "Noite",
+            "descricao": "Cursos técnicos",
+            "ativo": true
+        }
+    }
+}
