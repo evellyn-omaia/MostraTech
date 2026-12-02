@@ -1,0 +1,10 @@
+﻿node_modules/
+dist/
+lib/
+.env
+.env.*
+!.env.example
+*.log
+*service-account*.json
+*serviceAccount*.json
+.firebase/

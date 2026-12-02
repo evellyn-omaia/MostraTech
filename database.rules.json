@@ -1,0 +1,59 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "eventos": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true",
+      ".write": false
+    },
+    "predios": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true",
+      ".write": false
+    },
+    "cursos": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true",
+      ".write": false
+    },
+    "turnos": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true",
+      ".write": false
+    },
+    "categorias": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true",
+      ".write": false,
+      ".indexOn": ["eventoId"]
+    },
+    "equipes": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true",
+      ".write": false,
+      ".indexOn": ["eventoId", "categoriaId", "predioId"]
+    },
+    "configuracoes": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true",
+      ".write": false
+    },
+    "usuarios": {
+      "$uid": {
+        ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && (auth.uid == $uid || (auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador'))",
+        ".write": false
+      }
+    },
+    "votos": {
+      "$evento": {
+        ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador'",
+        "$uid": {
+          ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && auth.uid == $uid",
+          ".write": false
+        }
+      }
+    },
+    "rankings": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador'",
+      ".write": false
+    },
+    "auditoria": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador'",
+      ".write": false
+    }
+  }
+}
