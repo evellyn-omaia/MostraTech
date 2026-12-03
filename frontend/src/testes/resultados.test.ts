@@ -1,11 +1,17 @@
 ﻿import { describe, expect, it } from "vitest";
-import { classificar, gerarCsv, somarResumos } from "../ranking/resultados";
+import {
+  agregarVotos,
+  classificar,
+  gerarCsv,
+  somarResumos,
+} from "../ranking/resultados";
 import {
   configuracaoVotacao,
   resolverEdicao,
   votacaoAberta,
-} from "../../../functions/src/contratos/mostra";
+} from "../contratos/mostra";
 import type { Equipe } from "../tipos";
+import type { Voto } from "../tipos";
 const equipes: Equipe[] = [
   {
     id: "a",
@@ -55,6 +61,22 @@ const resumo = somarResumos({
   },
 });
 describe("Contratos e resultados", () => {
+  it("votos originais contam pessoas distintas uma vez e preservam perfis", () => {
+    const voto = (equipeId: string, perfilVotante = "publico") =>
+      ({ equipeId, perfilVotante }) as Voto;
+    const total = agregarVotos(
+      {
+        pessoa: { c1: voto("a"), c2: voto("b") },
+        docente: { c1: voto("a", "professor") },
+      },
+      equipes,
+    );
+    expect(total.pessoas).toBe(2);
+    expect(total.votos).toBe(3);
+    expect(total.pessoasPorPredio).toEqual({ mecatronica: 2, automotiva: 1 });
+    expect(total.equipes.a).toMatchObject({ publico: 1, professor: 1 });
+    expect(agregarVotos(null, [])).toMatchObject({ pessoas: 0, votos: 0 });
+  });
   it("resolve edição vazia e legada em um único mecanismo", () => {
     expect(resolverEdicao(null, null)).toBe("amostratec");
     expect(resolverEdicao(null, { anterior: {} })).toBe("anterior");

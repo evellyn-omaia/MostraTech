@@ -1,6 +1,6 @@
 ﻿import { lazy, Suspense } from "react";
 import { BrowserRouter } from "react-router-dom";
-import { signOut } from "firebase/auth";
+import { sendEmailVerification, signOut } from "firebase/auth";
 import { LogOut } from "lucide-react";
 import { ProvedorSessao, useSessao } from "./autenticacao/Sessao";
 import Login from "./autenticacao/Login";
@@ -72,6 +72,46 @@ function RotasAutenticadas() {
           {erro || "Acesso não autorizado. Procure a organização."}
         </Aviso>
         <button onClick={() => signOut(autenticacao)}>Sair</button>
+      </main>
+    );
+  if (usuario.perfil === "publico" && !conta.emailVerified)
+    return (
+      <main className="estado-acesso">
+        <Aviso>
+          Confirme seu e-mail para votar. Depois da confirmação, atualize o
+          acesso.
+        </Aviso>
+        <button
+          onClick={async () => {
+            try {
+              await conta.reload();
+              await conta.getIdToken(true);
+              window.location.reload();
+            } catch {
+              window.alert("Não foi possível atualizar. Tente novamente.");
+            }
+          }}
+        >
+          Já confirmei meu e-mail
+        </button>
+        <button
+          className="secundario"
+          onClick={async () => {
+            try {
+              await sendEmailVerification(conta);
+              window.alert("Mensagem enviada. Confira sua caixa de entrada.");
+            } catch {
+              window.alert(
+                "Não foi possível enviar. Aguarde antes de tentar novamente.",
+              );
+            }
+          }}
+        >
+          Enviar confirmação
+        </button>
+        <button className="botao-texto" onClick={() => signOut(autenticacao)}>
+          Sair
+        </button>
       </main>
     );
   return (

@@ -20,7 +20,6 @@ vi.mock("../organizacao/Mostra", () => ({ useMostra: vi.fn() }));
 vi.mock("../autenticacao/Sessao", () => ({ useSessao: vi.fn() }));
 vi.mock("../configuracoes/firebase", () => ({
   autenticacao: {},
-  armazenamento: {},
   firebaseConfigurado: true,
 }));
 vi.mock("../servicos/dados", () => ({
@@ -257,25 +256,9 @@ describe("Administração sem cadastro de eventos", () => {
     vi.mocked(useMostra).mockReturnValue(mostra);
     vi.mocked(useRegistro).mockReturnValue({
       dados: {
-        0: {
-          pessoas: 3,
-          votos: 3,
-          pessoasPorPredio: { mecatronica: 1, automotiva: 2 },
-          equipes: {
-            alfa: {
-              publico: 1,
-              professor: 0,
-              categoriaId: "tarde",
-              predioId: "mecatronica",
-            },
-            beta: {
-              publico: 2,
-              professor: 0,
-              categoriaId: "tarde",
-              predioId: "automotiva",
-            },
-          },
-        },
+        pessoa1: { tarde: { equipeId: "alfa", perfilVotante: "publico" } },
+        pessoa2: { tarde: { equipeId: "beta", perfilVotante: "publico" } },
+        pessoa3: { tarde: { equipeId: "beta", perfilVotante: "publico" } },
       },
       erro: "",
       carregando: false,

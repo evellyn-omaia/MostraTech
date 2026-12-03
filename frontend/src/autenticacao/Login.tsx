@@ -1,6 +1,10 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  GoogleAuthProvider,
+  signInWithPopup,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
 } from "firebase/auth";
@@ -19,6 +23,38 @@ export default function Login() {
     definirAviso("");
     try {
       await signInWithEmailAndPassword(autenticacao, email, senha);
+    } catch (erro) {
+      definirAviso(mensagem(erro));
+    } finally {
+      definirOcupado(false);
+    }
+  }
+  async function cadastrar() {
+    if (ocupado || !email || senha.length < 6) {
+      definirAviso("Informe e-mail e senha com pelo menos 6 caracteres.");
+      return;
+    }
+    definirOcupado(true);
+    definirAviso("");
+    try {
+      const credencial = await createUserWithEmailAndPassword(
+        autenticacao,
+        email,
+        senha,
+      );
+      await sendEmailVerification(credencial.user);
+    } catch (erro) {
+      definirAviso(mensagem(erro));
+    } finally {
+      definirOcupado(false);
+    }
+  }
+  async function google() {
+    if (ocupado) return;
+    definirOcupado(true);
+    definirAviso("");
+    try {
+      await signInWithPopup(autenticacao, new GoogleAuthProvider());
     } catch (erro) {
       definirAviso(mensagem(erro));
     } finally {
@@ -84,6 +120,22 @@ export default function Login() {
             disabled={ocupado || !firebaseConfigurado}
           >
             {ocupado ? "Entrando…" : "Entrar"}
+          </button>
+          <button
+            type="button"
+            className="secundario"
+            disabled={ocupado || !firebaseConfigurado}
+            onClick={google}
+          >
+            Entrar com Google
+          </button>
+          <button
+            type="button"
+            className="botao-texto"
+            disabled={ocupado || !firebaseConfigurado}
+            onClick={cadastrar}
+          >
+            Criar conta pública
           </button>
           <button
             type="button"

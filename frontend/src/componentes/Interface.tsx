@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { consultar } from "../servicos/rest";
 import { X, ImageOff } from "lucide-react";
 
 export function Aviso({
@@ -37,14 +38,68 @@ export function Marca({ login = false }: { login?: boolean }) {
     </div>
   );
 }
-export function FotoProjeto({ url, nome }: { url?: string; nome: string }) {
+export function FotoProjeto({
+  url,
+  nome,
+  revisao,
+}: {
+  url?: string;
+  nome: string;
+  revisao?: number;
+}) {
   const [falhou, definirFalhou] = useState(false);
-  useEffect(() => definirFalhou(false), [url]);
+  const [fonte, definirFonte] = useState("");
+  const [carregando, definirCarregando] = useState(false);
+  const elemento = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let vigente = true;
+    definirFalhou(false);
+    definirCarregando(false);
+    definirFonte(url?.startsWith("rtdb:") ? "" : url || "");
+    if (!url?.startsWith("rtdb:")) return;
+    const carregar = () => {
+      definirCarregando(true);
+      consultar<{ conteudo: string } | null>(`imagens/${url.slice(5)}`).then(
+        (valor) => {
+          if (vigente) {
+            definirFonte(valor?.conteudo || "");
+            definirCarregando(false);
+          }
+        },
+        () => {
+          if (vigente) {
+            definirFalhou(true);
+            definirCarregando(false);
+          }
+        },
+      );
+    };
+    if (!("IntersectionObserver" in window)) {
+      carregar();
+      return () => {
+        vigente = false;
+      };
+    }
+    const observador = new IntersectionObserver(
+      (entradas) => {
+        if (entradas.some((e) => e.isIntersecting)) {
+          observador.disconnect();
+          carregar();
+        }
+      },
+      { rootMargin: "200px" },
+    );
+    if (elemento.current) observador.observe(elemento.current);
+    return () => {
+      vigente = false;
+      observador.disconnect();
+    };
+  }, [url, revisao]);
   return (
-    <div className="foto-projeto">
-      {url && !falhou ? (
+    <div className="foto-projeto" ref={elemento} aria-busy={carregando}>
+      {fonte && !falhou ? (
         <img
-          src={url}
+          src={fonte}
           alt={nome}
           loading="lazy"
           decoding="async"
@@ -52,7 +107,7 @@ export function FotoProjeto({ url, nome }: { url?: string; nome: string }) {
         />
       ) : (
         <span>
-          <ImageOff size={28} /> Foto indisponível
+          <ImageOff size={28} /> {carregando ? "Carregando fotografia…" : "Foto indisponível"}
         </span>
       )}
     </div>

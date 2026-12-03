@@ -21,7 +21,7 @@ import { useSessao } from "../autenticacao/Sessao";
 import { executar, mensagem, useRegistro } from "../servicos/dados";
 import { Aviso, FotoProjeto, Modal } from "../componentes/Interface";
 import type { Equipe, Voto } from "../tipos";
-import { votacaoAberta } from "../../../functions/src/contratos/mostra";
+import { votacaoAberta } from "../contratos/mostra";
 export default function FluxoVotacao() {
   const mostra = useMostra();
   const { conta } = useSessao();
@@ -34,7 +34,7 @@ export default function FluxoVotacao() {
   const [selecionada, definirSelecionada] = useState<Equipe | null>(null);
   const [ocupado, definirOcupado] = useState(false);
   const [aviso, definirAviso] = useState("");
-  const [agora, definirAgora] = useState(Date.now());
+  const [agora, definirAgora] = useState(() => Date.now());
   useEffect(() => {
     const intervalo = window.setInterval(() => definirAgora(Date.now()), 30000);
     return () => window.clearInterval(intervalo);

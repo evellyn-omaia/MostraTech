@@ -18,32 +18,200 @@
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true",
       ".write": false
     },
-    "categorias": {
-      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true",
-      ".write": false,
-      ".indexOn": ["eventoId"]
+    "usuarios": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || (auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador'))",
+        ".write": "auth != null && auth.uid == $uid && !data.exists() && newData.exists() && auth.token.email != null",
+        ".validate": "newData.hasChildren([\"id\", \"nome\", \"email\", \"perfil\", \"ativo\", \"criadoEm\"]) && (true)",
+        "id": {
+          ".validate": "newData.val() == $uid"
+        },
+        "nome": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+        },
+        "email": {
+          ".validate": "newData.isString() && newData.val() == auth.token.email"
+        },
+        "perfil": {
+          ".validate": "newData.val() == 'publico'"
+        },
+        "ativo": {
+          ".validate": "newData.val() == true"
+        },
+        "criadoEm": {
+          ".validate": "newData.isNumber() && newData.val() == now"
+        },
+        "$outro": {
+          ".validate": false
+        }
+      }
     },
     "equipes": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true",
-      ".write": false,
-      ".indexOn": ["eventoId", "categoriaId", "predioId"]
+      ".indexOn": ["eventoId", "categoriaId", "predioId"],
+      "$id": {
+        ".write": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador' && newData.exists()",
+        ".validate": "newData.hasChildren([\"id\", \"eventoId\", \"nomeProjeto\", \"descricao\", \"categoriaId\", \"predioId\", \"ativa\", \"fotoUrl\", \"criadoEm\", \"atualizadoEm\"]) && (root.child('categorias').child(newData.child('categoriaId').val()).child('ativa').val() == true && root.child('categorias').child(newData.child('categoriaId').val()).child('eventoId').val() == newData.child('eventoId').val() && root.child('predios').child(newData.child('predioId').val()).child('ativo').val() == true && root.child('configuracoes').child(newData.child('eventoId').val()).child('associacoes').child(newData.child('predioId').val()).child(newData.child('categoriaId').val()).val() == true && ((!data.exists() && (!root.child('votos').child(newData.child('eventoId').val()).exists() && root.child('configuracoes').child(newData.child('eventoId').val()).child('votacao/situacao').val() != 'aberto')) || (data.exists() && newData.child('eventoId').val() == data.child('eventoId').val() && ((newData.child('categoriaId').val() == data.child('categoriaId').val() && newData.child('predioId').val() == data.child('predioId').val() && newData.child('ativa').val() == data.child('ativa').val()) || (!root.child('votos').child(newData.child('eventoId').val()).exists() && root.child('configuracoes').child(newData.child('eventoId').val()).child('votacao/situacao').val() != 'aberto')))))",
+        "id": {
+          ".validate": "newData.val() == $id"
+        },
+        "eventoId": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+        },
+        "nomeProjeto": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+        },
+        "descricao": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1500"
+        },
+        "categoriaId": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 160"
+        },
+        "predioId": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
+        },
+        "ativa": {
+          ".validate": "newData.isBoolean()"
+        },
+        "fotoUrl": {
+          ".validate": "newData.isString() && newData.val().length <= 2048 && (newData.val() == '' || newData.val().beginsWith('https://') || newData.val() == 'rtdb:' + $id)"
+        },
+        "criadoEm": {
+          ".validate": "newData.isNumber() && ((!data.exists() && newData.val() == now) || newData.val() == data.val())"
+        },
+        "atualizadoEm": {
+          ".validate": "newData.isNumber() && newData.val() == now"
+        },
+        "$outro": {
+          ".validate": false
+        }
+      }
+    },
+    "categorias": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true",
+      ".indexOn": ["eventoId"],
+      "$id": {
+        ".write": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador' && !data.exists() && newData.exists() && !root.child('votos').child(newData.child('eventoId').val()).exists() && root.child('configuracoes').child(newData.child('eventoId').val()).child('votacao/situacao').val() != 'aberto'",
+        ".validate": "newData.hasChildren([\"id\", \"eventoId\", \"cursoId\", \"turnoId\", \"ativa\", \"obrigatoria\"]) && (true)",
+        "id": {
+          ".validate": "newData.val() == $id && $id == newData.parent().child('eventoId').val() + '_' + newData.parent().child('cursoId').val() + '_' + newData.parent().child('turnoId').val()"
+        },
+        "eventoId": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+        },
+        "cursoId": {
+          ".validate": "newData.isString() && root.child('cursos').child(newData.val()).child('ativo').val() == true"
+        },
+        "turnoId": {
+          ".validate": "newData.isString() && root.child('turnos').child(newData.val()).child('ativo').val() == true"
+        },
+        "ativa": {
+          ".validate": "newData.val() == true"
+        },
+        "obrigatoria": {
+          ".validate": "newData.isBoolean()"
+        },
+        "$outro": {
+          ".validate": false
+        }
+      }
     },
     "configuracoes": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true",
-      ".write": false
-    },
-    "usuarios": {
-      "$uid": {
-        ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && (auth.uid == $uid || (auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador'))",
+      "mostra": {
         ".write": false
+      },
+      "$edicao": {
+        "votacao": {
+          ".write": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador' && newData.exists()",
+          ".validate": "newData.hasChildren([\"situacao\", \"inicioVotacao\", \"fimVotacao\", \"regrasConfirmadas\"]) && (newData.child('situacao').val() != 'aberto' || (newData.child('regrasConfirmadas').val() == true && newData.child('inicioVotacao').val() > 0 && newData.child('fimVotacao').val() > newData.child('inicioVotacao').val()))",
+          "situacao": {
+            ".validate": "newData.val() == 'planejamento' || newData.val() == 'aberto' || newData.val() == 'pausado' || newData.val() == 'encerrado'"
+          },
+          "inicioVotacao": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "fimVotacao": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "regrasConfirmadas": {
+            ".validate": "newData.isBoolean()"
+          },
+          "$outro": {
+            ".validate": false
+          }
+        },
+        "categoriasPorCursoTurno": {
+          "$par": {
+            ".write": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador' && newData.exists() && ((!data.exists() && !root.child('votos').child($edicao).exists()) || newData.val() == data.val())",
+            ".validate": "newData.isString() && root.child('categorias').child(newData.val()).child('eventoId').val() == $edicao && $par == root.child('categorias').child(newData.val()).child('cursoId').val() + '_' + root.child('categorias').child(newData.val()).child('turnoId').val()"
+          }
+        },
+        "associacoes": {
+          "$predio": {
+            "$categoria": {
+              ".write": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador' && newData.exists() && (newData.val() == data.val() || (!root.child('votos').child($edicao).exists() && root.child('configuracoes').child($edicao).child('votacao/situacao').val() != 'aberto'))",
+              ".validate": "newData.isBoolean() && root.child('predios').child($predio).child('ativo').val() == true && root.child('categorias').child($categoria).child('eventoId').val() == $edicao"
+            }
+          }
+        }
       }
     },
     "votos": {
-      "$evento": {
+      "$edicao": {
         ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador'",
         "$uid": {
           ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && auth.uid == $uid",
-          ".write": false
+          "$categoria": {
+            ".write": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && auth.uid == $uid && !data.exists() && newData.exists() && (root.child('usuarios').child(auth.uid).child('perfil').val() == 'professor' || (root.child('usuarios').child(auth.uid).child('perfil').val() == 'publico' && auth.token.email_verified == true)) && ($edicao == root.child('configuracoes/mostra/edicaoId').val() || (!root.child('configuracoes/mostra/edicaoId').exists() && !root.child('eventos').exists() && $edicao == 'amostratec')) && root.child('categorias').child($categoria).child('ativa').val() == true && root.child('categorias').child($categoria).child('eventoId').val() == $edicao && root.child('equipes').child(newData.child('equipeId').val()).child('ativa').val() == true && root.child('equipes').child(newData.child('equipeId').val()).child('eventoId').val() == $edicao && root.child('equipes').child(newData.child('equipeId').val()).child('categoriaId').val() == $categoria && root.child('cursos').child(root.child('categorias').child($categoria).child('cursoId').val()).child('ativo').val() == true && root.child('turnos').child(root.child('categorias').child($categoria).child('turnoId').val()).child('ativo').val() == true && root.child('predios').child(root.child('equipes').child(newData.child('equipeId').val()).child('predioId').val()).child('ativo').val() == true && root.child('configuracoes').child($edicao).child('associacoes').child(root.child('equipes').child(newData.child('equipeId').val()).child('predioId').val()).child($categoria).val() == true && root.child('configuracoes').child($edicao).child('categoriasPorCursoTurno').child(root.child('categorias').child($categoria).child('cursoId').val() + '_' + root.child('categorias').child($categoria).child('turnoId').val()).val() == $categoria && root.child('configuracoes').child($edicao).child('votacao').child('situacao').val() == 'aberto' && root.child('configuracoes').child($edicao).child('votacao').child('regrasConfirmadas').val() == true && root.child('configuracoes').child($edicao).child('votacao').child('inicioVotacao').val() > 0 && now >= root.child('configuracoes').child($edicao).child('votacao').child('inicioVotacao').val() && now <= root.child('configuracoes').child($edicao).child('votacao').child('fimVotacao').val()",
+            ".validate": "newData.hasChildren([\"eventoId\", \"usuarioId\", \"categoriaId\", \"equipeId\", \"cursoId\", \"turnoId\", \"predioId\", \"perfilVotante\", \"registradoEm\"]) && (true)",
+            "eventoId": {
+              ".validate": "newData.val() == $edicao"
+            },
+            "usuarioId": {
+              ".validate": "newData.val() == $uid"
+            },
+            "categoriaId": {
+              ".validate": "newData.val() == $categoria"
+            },
+            "equipeId": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+            },
+            "cursoId": {
+              ".validate": "newData.val() == root.child('categorias').child($categoria).child('cursoId').val()"
+            },
+            "turnoId": {
+              ".validate": "newData.val() == root.child('categorias').child($categoria).child('turnoId').val()"
+            },
+            "predioId": {
+              ".validate": "newData.val() == root.child('equipes').child(newData.parent().child('equipeId').val()).child('predioId').val()"
+            },
+            "perfilVotante": {
+              ".validate": "newData.val() == root.child('usuarios').child(auth.uid).child('perfil').val()"
+            },
+            "registradoEm": {
+              ".validate": "newData.isNumber() && newData.val() == now"
+            },
+            "$outro": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    },
+    "imagens": {
+      "$id": {
+        ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true",
+        ".write": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador' && newData.exists()",
+        ".validate": "newData.hasChildren([\"conteudo\", \"atualizadoEm\"]) && (true)",
+        "conteudo": {
+          ".validate": "newData.isString() && newData.val().length <= 273091 && (newData.val().beginsWith('data:image/webp;base64,') || newData.val().beginsWith('data:image/jpeg;base64,'))"
+        },
+        "atualizadoEm": {
+          ".validate": "newData.isNumber() && newData.val() == now"
+        },
+        "$outro": {
+          ".validate": false
         }
       }
     },
@@ -51,11 +219,11 @@
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador'",
       ".write": false
     },
-    "auditoria": {
+    "resumos": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador'",
       ".write": false
     },
-    "resumos": {
+    "auditoria": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador'",
       ".write": false
     },

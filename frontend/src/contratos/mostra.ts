@@ -13,6 +13,7 @@ export interface ConfiguracaoVotacao {
 }
 export interface ConfiguracaoMostra {
   associacoes?: Record<string, Record<string, boolean>>;
+  categoriasPorCursoTurno?: Record<string, string>;
   votacao?: ConfiguracaoVotacao;
   regrasConfirmadas?: boolean;
 }

@@ -1,5 +1,6 @@
 ﻿import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
+import { useSessao } from "../autenticacao/Sessao";
 import { useRegistro, valores } from "../servicos/dados";
 import type { Categoria, Curso, Equipe, Evento, Predio, Turno } from "../tipos";
 import {
@@ -8,12 +9,16 @@ import {
   PREDIOS,
   resolverEdicao,
   TURNOS,
-} from "../../../functions/src/contratos/mostra";
-import type { ConfiguracaoMostra } from "../../../functions/src/contratos/mostra";
+} from "../contratos/mostra";
+import type { ConfiguracaoMostra } from "../contratos/mostra";
 type Mapa<T> = Record<string, T>;
 function useDadosMostra() {
-  const interna = useRegistro<{ edicaoId?: string }>("configuracoes/mostra");
-  const legados = useRegistro<Mapa<Evento>>("eventos");
+  const tempoReal = useSessao().usuario?.perfil === "administrador";
+  const interna = useRegistro<{ edicaoId?: string }>(
+    "configuracoes/mostra",
+    tempoReal,
+  );
+  const legados = useRegistro<Mapa<Evento>>("eventos", tempoReal);
   let edicaoId = "amostratec";
   let erroEdicao = "";
   try {
@@ -21,13 +26,14 @@ function useDadosMostra() {
   } catch (erro) {
     erroEdicao = (erro as Error).message;
   }
-  const predios = useRegistro<Mapa<Predio>>("predios");
-  const cursos = useRegistro<Mapa<Curso>>("cursos");
-  const turnos = useRegistro<Mapa<Turno>>("turnos");
-  const categorias = useRegistro<Mapa<Categoria>>("categorias");
-  const equipes = useRegistro<Mapa<Equipe>>("equipes");
+  const predios = useRegistro<Mapa<Predio>>("predios", tempoReal);
+  const cursos = useRegistro<Mapa<Curso>>("cursos", tempoReal);
+  const turnos = useRegistro<Mapa<Turno>>("turnos", tempoReal);
+  const categorias = useRegistro<Mapa<Categoria>>("categorias", tempoReal);
+  const equipes = useRegistro<Mapa<Equipe>>("equipes", tempoReal);
   const configuracao = useRegistro<ConfiguracaoMostra>(
     `configuracoes/${edicaoId}`,
+    tempoReal,
   );
   return {
     edicaoId,
@@ -82,6 +88,6 @@ export function ProvedorMostra({ children }: { children: ReactNode }) {
 }
 export function useMostra() {
   const mostra = useContext(ContextoMostra);
-  if (!mostra) throw Error("Provedor da mostra indisponÃ­vel.");
+  if (!mostra) throw Error("Provedor da mostra indisponível.");
   return mostra;
 }

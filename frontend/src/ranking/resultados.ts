@@ -1,5 +1,5 @@
-import type { Categoria, Curso, Equipe, Predio, Turno } from "../tipos";
-import type { ResumoRanking } from "../../../functions/src/contratos/mostra";
+import type { Categoria, Curso, Equipe, Predio, Turno, Voto } from "../tipos";
+import type { ResumoRanking } from "../contratos/mostra";
 export function somarResumos(lotes: Record<string, ResumoRanking> | null) {
   const total: ResumoRanking = {
     revisao: 0,
@@ -106,4 +106,42 @@ export function baixarCsv(conteudo: string) {
   link.download = "amostratec-resultados.csv";
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+export function agregarVotos(
+  registros: Record<string, Record<string, Voto>> | null,
+  equipes: Equipe[],
+): ResumoRanking {
+  const resumo: ResumoRanking = {
+    revisao: 0,
+    pessoas: 0,
+    votos: 0,
+    pessoasPorPredio: {},
+    equipes: {},
+  };
+  const porId = new Map(equipes.map((e) => [e.id, e]));
+  for (const categorias of Object.values(registros || {})) {
+    const predios = new Set<string>();
+    let votou = false;
+    for (const voto of Object.values(categorias)) {
+      const equipe = porId.get(voto.equipeId);
+      if (!equipe || !["publico", "professor"].includes(voto.perfilVotante))
+        continue;
+      const contagem = (resumo.equipes[equipe.id] ||= {
+        publico: 0,
+        professor: 0,
+        categoriaId: equipe.categoriaId,
+        predioId: equipe.predioId,
+      });
+      contagem[voto.perfilVotante]++;
+      resumo.votos++;
+      votou = true;
+      predios.add(equipe.predioId);
+    }
+    if (votou) resumo.pessoas++;
+    for (const predio of predios)
+      resumo.pessoasPorPredio[predio] =
+        (resumo.pessoasPorPredio[predio] || 0) + 1;
+  }
+  return resumo;
 }

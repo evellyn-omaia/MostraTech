@@ -30,7 +30,7 @@ function CodigoPredio({ predio, nome }: { predio: string; nome: string }) {
   const [imagem, definirImagem] = useState("");
   const [falha, definirFalha] = useState(false);
   const url = enderecoPublico(
-    import.meta.env.VITE_PUBLIC_APP_URL || "",
+    import.meta.env.VITE_PUBLIC_APP_URL || "https://mostratec-d6243.web.app",
     predio,
   );
   useEffect(() => {
@@ -78,7 +78,8 @@ function CodigoPredio({ predio, nome }: { predio: string; nome: string }) {
         )
       ) : (
         <p className="contexto">
-          Configure o endereço público na Vercel para gerar este QR Code.
+          Configure o endereço público do Firebase Hosting para gerar este QR
+          Code.
         </p>
       )}
     </article>
@@ -202,8 +203,8 @@ export default function Cursos() {
       <details className="painel controle-votacao">
         <summary>Controle da votação</summary>
         <p className="contexto">
-          Horários de São Paulo. Pause a votação antes de mudar as equipes ou
-          suas associações.
+          Horários de São Paulo. Organize as equipes e associações antes do
+          primeiro voto. Depois disso, a participação fica protegida pelo banco.
         </p>
         <form key={JSON.stringify(mostra.votacao)} onSubmit={configurar}>
           <label>

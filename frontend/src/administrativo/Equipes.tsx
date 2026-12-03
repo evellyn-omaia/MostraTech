@@ -1,16 +1,13 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
+import { salvarFotografia } from "../servicos/imagens";
 import { Plus } from "lucide-react";
 import { useMostra } from "../organizacao/Mostra";
-import { useSessao } from "../autenticacao/Sessao";
-import { armazenamento } from "../configuracoes/firebase";
 import { Aviso, FotoProjeto, Modal } from "../componentes/Interface";
 import { executar, mensagem } from "../servicos/dados";
 import type { Equipe } from "../tipos";
 export default function Equipes() {
   const mostra = useMostra();
-  const { conta } = useSessao();
   const [busca, definirBusca] = useState("");
   const [predio, definirPredio] = useState("");
   const [curso, definirCurso] = useState("");
@@ -57,19 +54,7 @@ export default function Equipes() {
       const id = edicao?.id || crypto.randomUUID();
       let fotoUrl = edicao?.fotoUrl || "";
       if (foto) {
-        if (
-          !["image/jpeg", "image/png", "image/webp"].includes(foto.type) ||
-          foto.size > 5 * 1024 * 1024
-        )
-          throw Error("foto");
-        await executar("autorizarUpload", {});
-        await conta?.getIdToken(true);
-        const destino = ref(
-          armazenamento,
-          `projetos/${mostra.edicaoId}/${id}/${crypto.randomUUID()}`,
-        );
-        await uploadBytes(destino, foto, { contentType: foto.type });
-        fotoUrl = await getDownloadURL(destino);
+        fotoUrl = await salvarFotografia(id, foto);
       }
       await executar("administrar", {
         operacao: "salvarEquipe",
@@ -194,7 +179,11 @@ export default function Equipes() {
           );
           return (
             <article className="equipe-admin" key={e.id}>
-              <FotoProjeto url={e.fotoUrl} nome={e.nomeProjeto} />
+              <FotoProjeto
+                url={e.fotoUrl}
+                nome={e.nomeProjeto}
+                revisao={e.atualizadoEm}
+              />
               <div className="corpo-equipe">
                 <h2>{e.nomeProjeto}</h2>
                 <p>{e.descricao}</p>
@@ -338,10 +327,9 @@ export default function Equipes() {
               <small>JPG, PNG ou WebP. Até 5 MB.</small>
             </label>
             {(preview || edicao.fotoUrl) && (
-              <img
-                className="preview"
-                src={preview || edicao.fotoUrl}
-                alt="Pré-visualização"
+              <FotoProjeto
+                url={preview || edicao.fotoUrl}
+                nome="Pré-visualização"
               />
             )}
             {aviso && <Aviso erro>{aviso}</Aviso>}
@@ -371,8 +359,8 @@ export default function Equipes() {
             Remover <strong>{remocao.nomeProjeto}</strong>?
           </p>
           <p>
-            Se já houver votos, a equipe será arquivada e seu histórico será
-            preservado.
+            A equipe será arquivada. Após o primeiro voto, o banco protege a
+            participação e recusa o arquivamento.
           </p>
           {aviso && <Aviso erro>{aviso}</Aviso>}
           <div className="acoes-modal">

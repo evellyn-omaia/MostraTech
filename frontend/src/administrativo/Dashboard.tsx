@@ -1,24 +1,26 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Download, Moon, Sun, Users, Vote } from "lucide-react";
 import { useMostra } from "../organizacao/Mostra";
 import { Aviso } from "../componentes/Interface";
-import { executar, mensagem, useRegistro } from "../servicos/dados";
+import { useRegistro } from "../servicos/dados";
 import {
   baixarCsv,
   classificar,
   gerarCsv,
-  somarResumos,
+  agregarVotos,
 } from "../ranking/resultados";
-import type { ResumoRanking } from "../../../functions/src/contratos/mostra";
+import type { Voto } from "../tipos";
 export default function Dashboard() {
   const mostra = useMostra();
   const [predioId, definirPredio] = useState("");
-  const [aviso, definirAviso] = useState("");
-  const [ocupado, definirOcupado] = useState(false);
-  const ranking = useRegistro<Record<string, ResumoRanking>>(
-    `resumos/${mostra.edicaoId}`,
+  const ranking = useRegistro<Record<string, Record<string, Voto>>>(
+    `votos/${mostra.edicaoId}`,
+    true,
   );
-  const resumo = somarResumos(ranking.dados);
+  const resumo = useMemo(
+    () => agregarVotos(ranking.dados, mostra.equipes),
+    [ranking.dados, mostra.equipes],
+  );
   const equipes = mostra.equipes.filter(
     (e) => !predioId || e.predioId === predioId,
   );
@@ -27,18 +29,6 @@ export default function Dashboard() {
         .filter((e) => e.predioId === predioId)
         .reduce((s, e) => s + e.publico + e.professor, 0)
     : resumo.votos;
-  async function reconciliar() {
-    definirOcupado(true);
-    definirAviso("");
-    try {
-      await executar("reconciliarRanking", {});
-      definirAviso("Resultados conferidos a partir dos votos registrados.");
-    } catch (erro) {
-      definirAviso(mensagem(erro));
-    } finally {
-      definirOcupado(false);
-    }
-  }
   return (
     <>
       <div className="linha-titulo">
@@ -86,7 +76,10 @@ export default function Dashboard() {
         </article>
       </div>
       {ranking.erro && <Aviso erro>{ranking.erro}</Aviso>}
-      {aviso && <Aviso>{aviso}</Aviso>}
+      <p className="contexto">
+        Contagem simples provisória. O peso dos professores aguarda definição;
+        os votos permanecem separados por perfil.
+      </p>
       <div className="linha-titulo">
         <h2>Ranking em tempo real</h2>
         <button
@@ -146,7 +139,7 @@ export default function Dashboard() {
                       {lideres.length > 1
                         ? "Empate"
                         : mostra.votacao.situacao === "encerrado"
-                          ? "Equipe vencedora"
+                          ? "Líder da contagem simples"
                           : "Equipe líder"}
                       :{" "}
                       {lideres.map((e) => e.nomeProjeto).join(", ") ||
@@ -166,6 +159,9 @@ export default function Dashboard() {
                         <b>
                           {e.total} <small>({e.percentual.toFixed(1)}%)</small>
                         </b>
+                        <small>
+                          Público: {e.publico} · Professores: {e.professor}
+                        </small>
                         <progress value={e.total} max={total || 1} />
                       </div>
                     ))}
@@ -184,16 +180,6 @@ export default function Dashboard() {
           )}
         </section>
       ))}
-      <details className="suporte-tecnico">
-        <summary>Conferir resultados</summary>
-        <p>
-          Use após atualizar as funções ou se houver votos anteriores ainda não
-          contabilizados.
-        </p>
-        <button className="secundario" disabled={ocupado} onClick={reconciliar}>
-          {ocupado ? "Conferindo…" : "Conferir votos registrados"}
-        </button>
-      </details>
     </>
   );
 }
