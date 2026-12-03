@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Download, Moon, Sun, Users, Vote } from "lucide-react";
 import { useMostra } from "../organizacao/Mostra";
 import { Aviso } from "../componentes/Interface";
+import { tentarNovamente } from "../servicos/dados";
 import { useResultados } from "./Resultados";
 import ControleVotacao from "./ControleVotacao";
 import {
@@ -15,6 +16,9 @@ export default function Dashboard() {
   const mostra = useMostra();
   const [predioId, definirPredio] = useState("");
   const ranking = useResultados();
+  const rankingDisponivel = ranking.recebido !== false && !ranking.carregando;
+  const falhaResultados = ranking.erro || (!rankingDisponivel ? mostra.erro : "");
+  const equipesDisponiveis = !mostra.equipesCarregando && mostra.equipesDisponiveis !== false;
   const resumo = useMemo(
     () => agregarVotos(ranking.dados, mostra.equipes),
     [ranking.dados, mostra.equipes],
@@ -51,23 +55,23 @@ export default function Dashboard() {
       <div className="indicadores">
         <article>
           <Users />
-          <strong>{mostra.equipesCarregando ? "…" : equipes.length}</strong>
+          <strong>{equipesDisponiveis ? equipes.length : mostra.equipesCarregando ? "…" : "—"}</strong>
           <span>Equipes cadastradas</span>
         </article>
         <article>
           <Users />
           <strong>
-            {ranking.carregando ? "…" : predioId ? resumo.pessoasPorPredio[predioId] || 0 : resumo.pessoas}
+            {!rankingDisponivel || !equipesDisponiveis ? (falhaResultados ? "—" : "…") : predioId ? resumo.pessoasPorPredio[predioId] || 0 : resumo.pessoas}
           </strong>
           <span>Pessoas que votaram</span>
         </article>
         <article>
           <Vote />
-          <strong>{ranking.carregando ? "…" : totalVotos}</strong>
+          <strong>{!rankingDisponivel || !equipesDisponiveis ? (falhaResultados ? "—" : "…") : totalVotos}</strong>
           <span>Votos registrados</span>
         </article>
       </div>
-      {ranking.carregando && (
+      {!rankingDisponivel && !falhaResultados && (
         <div className="skeleton" role="status">
           Carregando resultados…
         </div>
@@ -75,7 +79,7 @@ export default function Dashboard() {
       {ranking.atualizando && !ranking.carregando && (
         <Aviso>Atualizando resultados…</Aviso>
       )}
-      {ranking.confirmado === false && !ranking.carregando && !ranking.erro && (
+      {rankingDisponivel && ranking.confirmado === false && !ranking.erro && (
         <Aviso>
           Resultados aguardando confirmação da conexão. Os valores exibidos
           podem estar desatualizados.
@@ -84,6 +88,7 @@ export default function Dashboard() {
       {ranking.erro && (
         <Aviso erro>
           {ranking.erro} Os valores exibidos podem estar desatualizados.
+          <button className="botao-texto" onClick={tentarNovamente}>Tentar novamente</button>
         </Aviso>
       )}
       <p className="contexto">
@@ -94,7 +99,7 @@ export default function Dashboard() {
         <h2>Ranking em tempo real</h2>
         <button
           disabled={
-            ranking.carregando || !!ranking.erro || ranking.confirmado === false
+            !rankingDisponivel || !equipesDisponiveis || !!ranking.erro || ranking.confirmado === false
           }
           onClick={() =>
             baixarCsv(
@@ -118,7 +123,7 @@ export default function Dashboard() {
           percentuais continuam considerando a categoria completa.
         </p>
       )}
-      {["tarde", "noite"].map((turno) => (
+      {rankingDisponivel && equipesDisponiveis && ["tarde", "noite"].map((turno) => (
         <section className="grupo-ranking" key={turno}>
           <h2>
             {turno === "tarde" ? <Sun size={20} /> : <Moon size={20} />}{" "}

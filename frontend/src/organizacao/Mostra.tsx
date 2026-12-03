@@ -85,9 +85,13 @@ function useDadosMostra() {
         turnos.carregando ||
         categorias.carregando ||
         configuracao.carregando ||
-        !edicaoResolvida,
+        (!edicaoResolvida && !erroEdicao && !interna.erro && !legados.erro),
       equipesCarregando: equipes.carregando,
+      equipesDisponiveis: equipes.recebido !== false,
       configuracaoConfirmada: configuracao.confirmado,
+      votacaoCarregando: interna.carregando || (precisaLegados && legados.carregando) || (edicaoResolvida && configuracao.carregando),
+      votacaoDisponivel: edicaoResolvida && configuracao.recebido !== false && !configuracao.carregando,
+      dadosDesatualizados: [categorias, equipes, configuracao].some(r => r.recebido && !r.confirmado),
       erro:
         erroEdicao ||
         [

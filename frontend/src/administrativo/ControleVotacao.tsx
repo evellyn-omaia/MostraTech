@@ -52,6 +52,13 @@ export default function ControleVotacao() {
       definirOcupado(false);
     }
   }
+  if (mostra.votacaoCarregando || mostra.votacaoDisponivel === false)
+    return <section className="painel resumo-votacao" aria-busy={mostra.votacaoCarregando}>
+      <h2>Votação</h2>
+      <p className={mostra.votacaoCarregando ? "skeleton" : "contexto"} role="status">
+        {mostra.votacaoCarregando ? "Carregando controle da votação…" : "Controle da votação indisponível. Tente novamente."}
+      </p>
+    </section>;
   return (
     <section className="painel resumo-votacao">
       <div className="linha-titulo">

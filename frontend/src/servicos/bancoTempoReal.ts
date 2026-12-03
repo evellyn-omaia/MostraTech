@@ -35,10 +35,14 @@ export function observar(
     (snapshot) => receber(snapshot.val()),
     falhar,
   );
+  let encerrado = false;
   return () => {
+    if (encerrado) return;
+    encerrado = true;
     encerrar();
     estados.delete(conexao);
     if (--ativos === 0) {
+      conectado = false;
       encerrarEstado?.();
       encerrarEstado = undefined;
       desligamento = setTimeout(() => {

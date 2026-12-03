@@ -7,13 +7,14 @@ import Login from "./autenticacao/Login";
 import { Aviso, Marca } from "./componentes/Interface";
 import { ProvedorMostra, useMostra } from "./organizacao/Mostra";
 import { autenticacao, firebaseConfigurado } from "./configuracoes/firebase";
+import { tentarNovamente } from "./servicos/dados";
 const FluxoVotacao = lazy(() => import("./votacao/FluxoVotacao"));
 import "./App.css";
 const carregarAdministracao = () => import("./administrativo/Administracao");
 const Administracao = lazy(carregarAdministracao);
 function ConteudoMostra() {
   const { usuario } = useSessao();
-  const { erro, carregando } = useMostra();
+  const { erro, carregando, dadosDesatualizados } = useMostra();
   return (
     <div
       className={
@@ -32,12 +33,12 @@ function ConteudoMostra() {
           <LogOut size={18} />
         </button>
       </header>
-      {erro && (
-        <Aviso erro>
-          {erro}{" "}
+      {(erro || dadosDesatualizados) && (
+        <Aviso erro={!!erro}>
+          {erro || "Conexão interrompida. Os últimos dados recebidos podem estar desatualizados."}{" "}
           <button
             className="botao-texto"
-            onClick={() => window.location.reload()}
+            onClick={tentarNovamente}
           >
             Tentar novamente
           </button>
@@ -75,6 +76,7 @@ function RotasAutenticadas() {
           {erro || "Acesso não autorizado. Procure a organização."}
         </Aviso>
         <button onClick={() => signOut(autenticacao)}>Sair</button>
+        {erro && <button className="secundario" onClick={tentarNovamente}>Tentar novamente</button>}
       </main>
     );
   if (usuario.perfil === "publico" && !conta.emailVerified)

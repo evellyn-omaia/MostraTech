@@ -123,7 +123,7 @@ export default function Equipes() {
         <div>
           <h1>Equipes</h1>
           <p className="contexto">
-            {mostra.equipes.length} equipes cadastradas
+            {mostra.equipesCarregando ? "Carregando equipes…" : mostra.equipesDisponiveis === false ? "Equipes indisponíveis" : `${mostra.equipes.length} equipes cadastradas`}
           </p>
         </div>
         <button onClick={() => editar({ ativa: true })}>
@@ -224,7 +224,7 @@ export default function Equipes() {
           );
         })}
       </div>
-      {!mostra.equipesCarregando && !filtradas.length && (
+      {!mostra.equipesCarregando && mostra.equipesDisponiveis !== false && !filtradas.length && (
         <p className="vazio">
           {mostra.equipes.length
             ? "Nenhuma equipe corresponde aos filtros."

@@ -1,6 +1,7 @@
 import { autenticacao, emuladoresAtivos } from "../configuracoes/firebase";
 const cache = new Map<string, { expira: number; valor: Promise<unknown> }>();
 let diferencaServidor = 0;
+let epocaCache = 0;
 export const agoraServidor = () => Date.now() + diferencaServidor;
 export const eventoDados = "amostratec:dados";
 export function invalidar(caminho: string) {
@@ -36,9 +37,10 @@ export async function requisitar<T>(
   )
     throw Error("Caminho inválido.");
   const conta = autenticacao.currentUser;
+  const epoca = epocaCache;
   if (!conta) throw Error("Sessão encerrada.");
   const token = await conta.getIdToken();
-  if (autenticacao.currentUser?.uid !== conta.uid)
+  if (autenticacao.currentUser?.uid !== conta.uid || epoca !== epocaCache)
     throw Error("Sessão alterada.");
   const emulador = emuladoresAtivos;
   const base =
@@ -79,7 +81,7 @@ export async function requisitar<T>(
     );
   }
   const valor = await resposta.json();
-  if (autenticacao.currentUser?.uid !== conta.uid)
+  if (autenticacao.currentUser?.uid !== conta.uid || epoca !== epocaCache)
     throw Error("Sessão alterada.");
   if (metodo !== "GET") invalidar(caminho);
   return valor as T;
@@ -99,6 +101,7 @@ export function consultar<T>(caminho: string): Promise<T> {
 export const horarioServidor = { ".sv": "timestamp" };
 
 export function limparCache() {
+  epocaCache++;
   cache.clear();
 }
 export function guardarCache(caminho: string, dados: unknown) {

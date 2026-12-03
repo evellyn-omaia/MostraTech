@@ -1,16 +1,15 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { autenticacao } from "../configuracoes/firebase";
 import { assinarRegistro, obterRegistro } from "./registros";
+export { tentarNovamente } from "./registros";
 import type { EstadoRegistro } from "./registros";
 export async function executar(...parametros: Parameters<typeof import("./operacoes").executar>) {
   return (await import("./operacoes")).executar(...parametros);
 }
 export function useRegistro<T>(caminho: string | null, tempoReal = false) {
   const uid = autenticacao.currentUser?.uid || "";
-  const registro = useMemo(
-    () => obterRegistro(uid, caminho, tempoReal),
-    [uid, caminho, tempoReal],
-  );
+  // A tabela já conserva a identidade. Após limpar a sessão, obtenha o registro da nova época.
+  const registro = obterRegistro(uid, caminho, tempoReal);
   const assinar = useCallback(
     (avisar: () => void) => assinarRegistro(registro, avisar),
     [registro],
