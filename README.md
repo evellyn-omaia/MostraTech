@@ -1,29 +1,73 @@
 ﻿# AmostraTec — votação SENAI
 
-Implementação sobre a base React + TypeScript + Vite existente. Banco exclusivo: Firebase Realtime Database. Não houve alteração de banco remoto, contratação, migração automática ou deploy Firebase.
+Aplicação da Mostra Técnica: **Login → Prédio → Turno e curso → Equipes**. Administração: **Dashboard → Equipes → Cursos**. Interface compacta azul e branca baseada no modelo fornecido, com cabeçalhos curtos, accordion vertical e fotografias grandes.
 
-## Executar
+Não existe cadastro, seleção ou gerenciamento de eventos na interface. O dashboard abre com zero equipes e zero votos. A identidade interna dos votos é resolvida automaticamente e preserva uma edição legada existente.
+
+## Executar localmente
+
+Na raiz do repositório:
 
 ```powershell
-cd frontend
-npm ci
-Copy-Item .env.example .env.local
-# Preencha .env.local com a configuração do seu projeto Firebase.
-npm run dev
+npm ci --prefix frontend
+npm ci --prefix functions
+npm run dev --prefix frontend
 ```
 
-Sem ambiente configurado, a tela de login apresenta um aviso e não assina listeners do banco. `npm run build` verifica TypeScript e gera o frontend. Para o servidor: `cd functions`, `npm ci`, `npm run build`, `npm test`.
+O `.env.local` existente foi preservado. Para outra máquina, copie `frontend/.env.example` para `frontend/.env.local` e preencha as variáveis. Nunca envie esse arquivo ao GitHub.
 
-## Preparação externa necessária
+Use a conta administrativa já existente. Não é necessário criar outro administrador nem outro projeto Firebase. O registro autorizado em `usuarios/{uid}` continua sendo a fonte do perfil. Público e professores usam a mesma interface de votação.
 
-1. Configurar o projeto Firebase existente e habilitar Authentication por e-mail/senha, Realtime Database e Storage. Configuração original preservada; nenhuma credencial foi localizada neste checkout.
-2. Provisionar contas pelo operador em Authentication e `usuarios/{uid}`, com perfil e ativo definidos por operador confiável. Não há autocadastro de privilégios. O acesso público inicial também exige conta provisionada; validação pública de e-mail segue pendente.
-3. Administrador que envia fotografias precisa das custom claims `administrador: true` e `ativo: true`, além do registro ativo administrativo no banco. Ao desativar administrador, revogar claims/tokens também. Storage não consulta o Realtime Database: revogação não é imediata enquanto o token antigo for válido.
-4. Criar um evento em planejamento pelo painel. Reutilizar `documentacao/dados-iniciais.json` apenas se os registros ainda não existirem; nunca importar sobre a raiz de produção.
-5. Cadastrar categorias e associações prédio/categoria. Cadastrar equipes e imagens. Definir data e horários reais (São Paulo), confirmar regras com a organização e abrir a votação. O servidor exige estado aberto e janela válida; não há scheduler que altere o estado automaticamente.
-6. Instalar Firebase CLI e Java compatível com Emulator Suite. Executar testes integrados antes de produção. Selecionar explicitamente o projeto e então publicar rules/functions/hosting com Firebase CLI. Cloud Functions/Storage podem exigir faturamento: não foi ativado nem autorizado nesta execução.
-7. Fornecer a logo oficial SENAI em `frontend/public/marca/` e integrá-la antes da entrega institucional. Nenhuma logo foi inventada; a interface usa somente o nome AmostraTec e referência textual ao SENAI.
+Na seção **Cursos**, associe os cursos e turnos aos prédios. A categoria é resolvida automaticamente, reaproveitando os registros anteriores. Na seção **Equipes**, cadastre os projetos. O controle de abertura fica recolhido dentro de Cursos e não bloqueia o dashboard nem os cadastros.
 
-## Entrega e verificação
+## Verificações
 
-Consulte [relatório técnico](documentacao/entrega.md), incluindo limitações e testes ainda necessários. Não considerar esta versão homologada para produção antes dessa validação.
+```powershell
+npm test --prefix frontend
+npm run build --prefix frontend
+npm run build --prefix functions
+npm test --prefix functions
+npm run lint --prefix frontend
+npm audit --prefix frontend
+npm audit --prefix functions
+```
+
+Testes de interface usam JSDOM: não substituem inspeção visual e medições de layout em navegador. Testes unitários de servidor usam banco simulado: não representam carga real do Firebase.
+
+## Vercel
+
+Importe este repositório e mantenha **Root Directory na raiz do repositório**. O `vercel.json` define instalação, build, saída `frontend/dist` e fallback SPA. A raiz precisa incluir também `functions/src/contratos/mostra.ts`, contrato compartilhado sem dependências de servidor.
+
+Configure na Vercel as variáveis de `frontend/.env.example`, inclusive:
+
+- `VITE_PUBLIC_APP_URL`: endereço HTTPS público da aplicação, usado nos dois QR Codes. URLs localhost não são aceitas.
+- `VITE_FIREBASE_FUNCTIONS_REGION`: região das funções existentes; padrão `us-central1`.
+- `VITE_SENAI_LOGO_URL`: arquivo oficial autorizado, opcional. Alternativamente disponibilize `frontend/public/marca/senai-oficial.svg`. Enquanto ausente, aparece apenas a referência textual SENAI; não foi criada uma logo substituta.
+- `VITE_USE_EMULATORS=false` em publicação. A conexão com emuladores só é habilitada em desenvolvimento.
+
+Autorize o domínio da Vercel no Firebase Authentication. A Vercel publica somente o frontend; funções e regras são publicadas separadamente.
+
+## Backend Firebase existente
+
+Após testes e seleção explícita do projeto existente:
+
+```powershell
+firebase deploy --only database,storage,functions --project SEU_PROJETO_EXISTENTE
+```
+
+Nenhum deploy Firebase, importação de dados de produção, alteração de plano ou contratação foi realizado nesta revisão. Functions/Storage dependem da disponibilidade desses serviços no projeto. A função `autorizarUpload` verifica o administrador existente no Realtime Database e sincroniza suas claims para o envio de imagens; não cria uma nova conta.
+
+Se já houver votos anteriores à revisão, use **Dashboard → Conferir resultados → Conferir votos registrados** uma vez para preencher os resumos novos. Os votos originais e os rankings anteriores permanecem intactos.
+
+## Emuladores e carga
+
+Requer Java compatível e Firebase CLI. Use exclusivamente o projeto demonstrativo abaixo, separado de produção:
+
+```powershell
+firebase emulators:exec --project demo-amostratec-test --only auth,database,functions,storage "npm test --prefix functions"
+firebase emulators:exec --project demo-amostratec-test --only auth,database,functions "node testes/carga.mjs 100"
+```
+
+O script aceita `100`, `500` ou `1000` contas distintas e registra sucesso, votos persistidos e latência. Ele redefine somente o namespace dedicado dos emuladores. Nunca use esses dados sobre produção. A suíte integrada é explicitamente ignorada quando o Emulator Suite não está ativo.
+
+[Relatório completo da revisão, arquivos e limitações](documentacao/entrega.md).
