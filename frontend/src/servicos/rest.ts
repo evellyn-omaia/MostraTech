@@ -1,5 +1,7 @@
-import { autenticacao } from "../configuracoes/firebase";
+import { autenticacao, emuladoresAtivos } from "../configuracoes/firebase";
 const cache = new Map<string, { expira: number; valor: Promise<unknown> }>();
+let diferencaServidor = 0;
+export const agoraServidor = () => Date.now() + diferencaServidor;
 export const eventoDados = "amostratec:dados";
 export function invalidar(caminho: string) {
   for (const chave of cache.keys()) {
@@ -36,8 +38,9 @@ export async function requisitar<T>(
   const conta = autenticacao.currentUser;
   if (!conta) throw Error("Sessão encerrada.");
   const token = await conta.getIdToken();
-  const emulador =
-    import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === "true";
+  if (autenticacao.currentUser?.uid !== conta.uid)
+    throw Error("Sessão alterada.");
+  const emulador = emuladoresAtivos;
   const base =
     import.meta.env.VITE_FIREBASE_DATABASE_URL ||
     "https://demo-amostratec-default-rtdb.firebaseio.com";
@@ -58,17 +61,26 @@ export async function requisitar<T>(
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(corpo),
         }),
+  }).catch(() => {
+    throw Object.assign(Error("Não foi possível conectar ao banco de dados. Confira sua conexão e tente novamente."), { code: "database/network", metodo, recurso: caminho.split("/")[0] });
   });
-  if (!resposta.ok)
+  const dataServidor = Date.parse(resposta.headers.get("Date") || "");
+  if (Number.isFinite(dataServidor)) diferencaServidor = dataServidor - Date.now();
+  if (!resposta.ok) {
+    const detalhe = await resposta.json().catch(() => null) as { error?: unknown } | null;
+    const sessaoInvalida = typeof detalhe?.error === "string" && /token.*(expired|invalid)|invalid.*token|unauthenticated/i.test(detalhe.error);
     throw Object.assign(
       Error(
-        resposta.status === 401 || resposta.status === 403
+        sessaoInvalida ? "Sua sessão expirou. Entre novamente." : resposta.status === 401 || resposta.status === 403
           ? "Operação recusada pelas regras do banco. Confira permissões, associações e o período de votação."
           : "Banco temporariamente indisponível. Tente novamente.",
       ),
-      { code: "database/" + resposta.status },
+      { code: "database/" + resposta.status, metodo, recurso: caminho.split("/")[0] },
     );
+  }
   const valor = await resposta.json();
+  if (autenticacao.currentUser?.uid !== conta.uid)
+    throw Error("Sessão alterada.");
   if (metodo !== "GET") invalidar(caminho);
   return valor as T;
 }
@@ -78,10 +90,23 @@ export function consultar<T>(caminho: string): Promise<T> {
   if (anterior && anterior.expira > Date.now())
     return anterior.valor as Promise<T>;
   const valor = requisitar<T>(caminho).catch((erro) => {
-    cache.delete(chave);
+    if (cache.get(chave)?.valor === valor) cache.delete(chave);
     throw erro;
   });
   cache.set(chave, { expira: Date.now() + 60000, valor });
   return valor;
 }
 export const horarioServidor = { ".sv": "timestamp" };
+
+export function limparCache() {
+  cache.clear();
+}
+export function guardarCache(caminho: string, dados: unknown) {
+  cache.set(`${autenticacao.currentUser?.uid}:${caminho}`, {
+    expira: Infinity,
+    valor: Promise.resolve(dados),
+  });
+}
+export function expirarCache(caminho: string) {
+  cache.delete(`${autenticacao.currentUser?.uid}:${caminho}`);
+}

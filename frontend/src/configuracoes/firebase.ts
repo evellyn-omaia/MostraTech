@@ -1,6 +1,5 @@
 import { initializeApp } from "firebase/app";
 import { connectAuthEmulator, getAuth } from "firebase/auth";
-import { connectDatabaseEmulator, getDatabase } from "firebase/database";
 
 const configuracaoFirebase = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "configuracao-pendente",
@@ -16,10 +15,12 @@ const configuracaoFirebase = {
 const aplicativo = initializeApp(configuracaoFirebase);
 
 export const autenticacao = getAuth(aplicativo);
-export const bancoDados = getDatabase(aplicativo);
-if (import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === "true") {
+export const emuladoresAtivos =
+  import.meta.env.VITE_USE_EMULATORS === "true" &&
+  configuracaoFirebase.projectId.startsWith("demo-") &&
+  (import.meta.env.DEV || import.meta.env.MODE === "benchmark");
+if (emuladoresAtivos) {
   connectAuthEmulator(autenticacao, "http://127.0.0.1:9099");
-  connectDatabaseEmulator(bancoDados, "127.0.0.1", 9000);
 }
 
 export default aplicativo;

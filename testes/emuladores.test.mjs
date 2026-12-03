@@ -173,6 +173,36 @@ test(
       extra = {},
       caminho = `votos/amostratec/${c.localId}/categoria`,
     ) => db(caminho, { method: "PUT", body: voto(c, extra), token: c.idToken });
+    await t.test("Google simulado: GET autorizado, PUT fora do período recusado, voto persistido dentro do período", async () => {
+      await resetar();
+      const codificar = (valor) => Buffer.from(JSON.stringify(valor)).toString("base64url");
+      const tokenGoogle = `${codificar({ alg: "none" })}.${codificar({ sub: "google-simulado", email: "google-simulado@example.test", email_verified: true, name: "Visitante de teste" })}.`;
+      const resposta = await fetch(`${auth}/accounts:signInWithIdp?key=fake`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ postBody: new URLSearchParams({ providerId: "google.com", id_token: tokenGoogle }).toString(), requestUri: "http://localhost", returnSecureToken: true }),
+      });
+      assert.equal(resposta.status, 200, await resposta.clone().text());
+      const google = await resposta.json();
+      const claims = JSON.parse(Buffer.from(google.idToken.split(".")[1], "base64url"));
+      assert.equal(claims.firebase.sign_in_provider, "google.com");
+      assert.equal(claims.email_verified, true);
+      await sucesso(await db(`usuarios/${google.localId}`, { method: "PUT", token: google.idToken, body: {
+        id: google.localId, nome: "Visitante de teste", email: "google-simulado@example.test", perfil: "publico", ativo: true, criadoEm: timestamp,
+      } }));
+      const caminho = `votos/amostratec/${google.localId}/categoria`;
+      await sucesso(await db(caminho, { token: google.idToken }));
+      await alterar("configuracoes/amostratec/votacao/fimVotacao", Date.now()-1000);
+      await recusa(await enviar(google));
+      assert.equal(await (await db(caminho, { token: google.idToken })).json(), null);
+      await alterar("configuracoes/amostratec/votacao/fimVotacao", Date.now()+600000);
+      await sucesso(await enviar(google));
+      const persistido = await (await db(caminho, { token: google.idToken })).json();
+      assert.equal(persistido.equipeId, "equipe");
+      assert.equal(typeof persistido.registradoEm, "number");
+      await recusa(await enviar(google));
+      await recusa(await db(caminho, { method: "DELETE", token: google.idToken }));
+      await recusa(await db(caminho, { token: "sessao-invalida" }));
+    });
     await t.test(
       "voto válido, concorrência, imutabilidade e recuperação",
       async () => {

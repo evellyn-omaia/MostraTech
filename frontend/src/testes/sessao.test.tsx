@@ -24,6 +24,8 @@ beforeEach(() => {
     dados: { perfil: "professor", ativo: true },
     erro: "",
     carregando: false,
+    atualizando: false,
+    confirmado: true,
   });
 });
 afterEach(cleanup);

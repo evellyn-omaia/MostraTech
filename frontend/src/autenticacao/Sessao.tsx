@@ -1,9 +1,10 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import type { User } from "firebase/auth";
 import { autenticacao } from "../configuracoes/firebase";
 import { horarioServidor, requisitar } from "../servicos/rest";
+import { limparRegistros } from "../servicos/registros";
 import { useRegistro } from "../servicos/dados";
 import type { Usuario } from "../tipos";
 const ContextoSessao = createContext<{
@@ -15,16 +16,22 @@ const ContextoSessao = createContext<{
 export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [conta, definirConta] = useState<User | null>(null);
   const [carregando, definirCarregando] = useState(true);
+  const [erroCadastro, definirErroCadastro] = useState("");
+  const uidAnterior = useRef<string | null | undefined>(undefined);
   useEffect(
     () =>
       onAuthStateChanged(autenticacao, (conta) => {
+        if (uidAnterior.current !== (conta?.uid || null)) {
+          limparRegistros();
+          definirErroCadastro("");
+        }
+        uidAnterior.current = conta?.uid || null;
         definirConta(conta);
         definirCarregando(false);
       }),
     [],
   );
   const perfil = useRegistro<Usuario>(conta ? `usuarios/${conta.uid}` : null);
-  const [erroCadastro, definirErroCadastro] = useState("");
   useEffect(() => {
     if (!conta || perfil.carregando || perfil.erro || perfil.dados) return;
     let vigente = true;

@@ -1,81 +1,34 @@
-import { useEffect, useState } from "react";
-import { goOffline, goOnline, onValue, ref } from "firebase/database";
-import { bancoDados } from "../configuracoes/firebase";
-import { consultar, eventoDados } from "./rest";
-export { executar } from "./operacoes";
-let ouvintes = 0;
+import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { autenticacao } from "../configuracoes/firebase";
+import { assinarRegistro, obterRegistro } from "./registros";
+import type { EstadoRegistro } from "./registros";
+export async function executar(...parametros: Parameters<typeof import("./operacoes").executar>) {
+  return (await import("./operacoes")).executar(...parametros);
+}
 export function useRegistro<T>(caminho: string | null, tempoReal = false) {
-  const [dados, definirDados] = useState<T | null>(null);
-  const [erro, definirErro] = useState("");
-  const [carregando, definirCarregando] = useState(true);
-  const [caminhoCarregado, definirCaminhoCarregado] = useState<string | null>(
-    null,
+  const uid = autenticacao.currentUser?.uid || "";
+  const registro = useMemo(
+    () => obterRegistro(uid, caminho, tempoReal),
+    [uid, caminho, tempoReal],
   );
-  useEffect(() => {
-    let vigente = true;
-    definirDados(null);
-    definirErro("");
-    definirCarregando(!!caminho);
-    if (!caminho) return;
-    const sucesso = (valor: T | null) => {
-      if (vigente) {
-        definirCaminhoCarregado(caminho);
-        definirDados(valor);
-        definirErro("");
-        definirCarregando(false);
-      }
-    };
-    const falha = () => {
-      if (vigente) {
-        definirCaminhoCarregado(caminho);
-        definirErro(
-          "Não foi possível carregar os dados. Verifique sua conexão e permissão.",
-        );
-        definirCarregando(false);
-      }
-    };
-    if (tempoReal) {
-      if (ouvintes++ === 0) goOnline(bancoDados);
-      const encerrar = onValue(
-        ref(bancoDados, caminho),
-        (s) => sucesso(s.val()),
-        falha,
-      );
-      return () => {
-        vigente = false;
-        encerrar();
-        if (--ouvintes === 0) goOffline(bancoDados);
-      };
-    }
-    const carregar = () => {
-      consultar<T | null>(caminho).then(sucesso, falha);
-    };
-    const atualizar = (evento: Event) => {
-      const alvo = (evento as CustomEvent<string>).detail;
-      if (
-        alvo === caminho ||
-        alvo.startsWith(caminho + "/") ||
-        caminho.startsWith(alvo + "/")
-      )
-        carregar();
-    };
-    carregar();
-    window.addEventListener(eventoDados, atualizar);
-    return () => {
-      vigente = false;
-      window.removeEventListener(eventoDados, atualizar);
-    };
-  }, [caminho, tempoReal]);
-  return {
-    dados: caminhoCarregado === caminho ? dados : null,
-    erro,
-    carregando: !!caminho && (carregando || caminhoCarregado !== caminho),
-  };
+  const assinar = useCallback(
+    (avisar: () => void) => assinarRegistro(registro, avisar),
+    [registro],
+  );
+  const snapshot = useCallback(
+    () => registro.estado as EstadoRegistro<T>,
+    [registro],
+  );
+  return useSyncExternalStore(assinar, snapshot);
 }
 export const valores = <T>(registro: Record<string, T> | null): T[] =>
   Object.values(registro || {});
 export function mensagem(erro: unknown) {
   const codigo = (erro as { code?: string })?.code;
+  if (codigo && ["auth/user-token-expired", "auth/invalid-user-token", "auth/user-disabled"].includes(codigo))
+    return "Sua sessão expirou ou foi desativada. Entre novamente.";
+  if (codigo === "auth/network-request-failed")
+    return "Não foi possível conectar. Confira sua conexão e tente novamente.";
   if (codigo?.includes("already-exists"))
     return "Esta operação já foi registrada.";
   if (codigo?.includes("invalid-credential"))

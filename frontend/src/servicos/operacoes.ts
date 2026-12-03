@@ -1,12 +1,14 @@
 import { autenticacao } from "../configuracoes/firebase";
 import { resolverEdicao } from "../contratos/mostra";
+import type { ConfiguracaoMostra } from "../contratos/mostra";
 import type { Categoria, Equipe, Usuario, Voto } from "../tipos";
-import { horarioServidor, invalidar, requisitar } from "./rest";
+import { agoraServidor, consultar, horarioServidor, invalidar, requisitar } from "./rest";
 async function edicaoAtual() {
-  const [interna, legados] = await Promise.all([
-    requisitar<{ edicaoId?: string } | null>("configuracoes/mostra"),
-    requisitar<Record<string, unknown> | null>("eventos"),
-  ]);
+  const interna = await consultar<{ edicaoId?: string } | null>(
+    "configuracoes/mostra",
+  );
+  if (interna?.edicaoId) return interna.edicaoId;
+  const legados = await consultar<Record<string, unknown> | null>("eventos");
   return resolverEdicao(interna, legados);
 }
 type Operacao = {
@@ -38,13 +40,30 @@ export async function executar(nome: string, dados: Operacao) {
       invalidar(caminho);
       return { data: { confirmado: true } };
     }
-    const [equipe, categoria, usuario] = await Promise.all([
+    const [equipe, categoria, usuario, configuracao] = await Promise.all([
       requisitar<Equipe>(`equipes/${dados.equipeId}`),
       requisitar<Categoria>(`categorias/${dados.categoriaId}`),
       requisitar<Usuario>(`usuarios/${uid}`),
+      requisitar<ConfiguracaoMostra>(`configuracoes/${edicao}`),
     ]);
     if (!equipe || !categoria || !usuario)
       throw Error("Equipe ou categoria indisponível.");
+    if (!usuario.ativo || !["publico", "professor"].includes(usuario.perfil))
+      throw Error("Sua conta não está autorizada a votar.");
+    if (usuario.perfil === "publico" && !autenticacao.currentUser?.emailVerified)
+      throw Error("Seu e-mail precisa ser confirmado.");
+    const controle = configuracao?.votacao;
+    if (!controle || controle.situacao !== "aberto" || !controle.regrasConfirmadas)
+      throw Error("A votação ainda não está aberta.");
+    const agora = agoraServidor();
+    if (controle.fimVotacao > 0 && agora > controle.fimVotacao)
+      throw Error("O período de votação foi encerrado.");
+    if (controle.inicioVotacao <= 0 || agora < controle.inicioVotacao || controle.fimVotacao <= controle.inicioVotacao)
+      throw Error("A votação ainda não está no período permitido.");
+    if (!equipe.ativa || !categoria.ativa || equipe.eventoId !== edicao || categoria.eventoId !== edicao || equipe.categoriaId !== dados.categoriaId ||
+      configuracao.associacoes?.[equipe.predioId]?.[dados.categoriaId!] !== true ||
+      configuracao.categoriasPorCursoTurno?.[`${categoria.cursoId}_${categoria.turnoId}`] !== dados.categoriaId)
+      throw Error("Este projeto não está disponível nesta categoria. Atualize a página.");
     try {
       await requisitar(caminho, "PUT", {
         eventoId: edicao,
@@ -59,7 +78,15 @@ export async function executar(nome: string, dados: Operacao) {
       });
     } catch (erro) {
       // Uma resposta perdida ou concorrente é resolvida pelo registro oficial.
-      if (!(await conferir())) throw erro;
+      let recuperado: Voto | null;
+      try {
+        recuperado = await conferir();
+      } catch (recuperacao) {
+        if ((recuperacao as { code?: string }).code === "already-exists") throw recuperacao;
+        // Uma falha no GET de recuperação nunca substitui a causa do PUT.
+        throw erro;
+      }
+      if (!recuperado) throw erro;
       invalidar(caminho);
     }
     return { data: { confirmado: true } };
@@ -105,11 +132,19 @@ export async function executar(nome: string, dados: Operacao) {
         obrigatoria: false,
       });
     // O índice e a associação usam registros já existentes, validados no servidor.
-    await requisitar(
-      `configuracoes/${edicao}/categoriasPorCursoTurno/${dados.cursoId}_${dados.turnoId}`,
-      "PUT",
-      id,
-    );
+    const configuracao = await consultar<{
+      categoriasPorCursoTurno?: Record<string, string>;
+    } | null>(`configuracoes/${edicao}`);
+    if (
+      configuracao?.categoriasPorCursoTurno?.[
+        `${dados.cursoId}_${dados.turnoId}`
+      ] !== id
+    )
+      await requisitar(
+        `configuracoes/${edicao}/categoriasPorCursoTurno/${dados.cursoId}_${dados.turnoId}`,
+        "PUT",
+        id,
+      );
     await requisitar(
       `configuracoes/${edicao}/associacoes/${dados.predioId}/${id}`,
       "PUT",
