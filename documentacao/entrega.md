@@ -197,3 +197,7 @@ A publicação solicitada é o push de código para `origin/develop`. Deploy Fir
 ## Continuação — interface e votação (03/12/2026)
 
 Consulte [Refinamento da interface e diagnóstico da votação](refinamento-interface-votacao.md) para o período vencido observado em produção, regras publicadas comparadas, Google simulado, capturas, testes e medidas finais. Este relatório anterior permanece como registro da refatoração Spark; o relatório de refinamento descreve a entrega atual e suas pendências.
+
+## Correção do carregamento após login (03/12/2026)
+
+Consulte [Correção do carregamento inicial](carregamento-inicial.md) para reprodução com sessão limpa, leitura inicial REST, recuperação sem F5, isolamento por época da sessão, testes e custo das consultas adicionais.
