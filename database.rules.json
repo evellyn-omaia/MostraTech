@@ -54,6 +54,14 @@
     "auditoria": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador'",
       ".write": false
+    },
+    "resumos": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador'",
+      ".write": false
+    },
+    "agregacoes": {
+      ".read": false,
+      ".write": false
     }
   }
 }
