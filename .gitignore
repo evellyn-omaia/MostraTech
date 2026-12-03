@@ -8,3 +8,6 @@ lib/
 *service-account*.json
 *serviceAccount*.json
 .firebase/
+backups/
+test-results/
+playwright-report/
