@@ -81,14 +81,12 @@ export default function Login() {
     }
   }
   return (
-    <main className="cartao-login">
-      <header className="cabecalho-login">
-        <Marca login />
-        <p>Sistema de votação da Mostra Técnica</p>
-      </header>
-      <section className="corpo-login">
-        <h1>Bem-vindo!</h1>
-        <p className="descricao-login">Entre para conhecer os projetos e votar.</p>
+    <main className="pagina-login">
+      <Marca login />
+      <section className="cartao-login corpo-login" aria-labelledby="titulo-login">
+        <div className="simbolo-acesso" aria-hidden="true"><LockKeyhole size={23} /></div>
+        <h1 id="titulo-login">Bem-vindo(a)!</h1>
+        <p className="descricao-login">Acesse sua conta para continuar</p>
         {!firebaseConfigurado && (
           <Aviso>O acesso aguarda a configuração do Firebase.</Aviso>
         )}
@@ -140,7 +138,7 @@ export default function Login() {
             <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.2h6.7c3.9-3.6 6-8.9 6-15.1Z"/><path fill="#34A853" d="M24 44c5.4 0 9.9-1.8 13.2-4.8l-6.7-5.2c-1.8 1.2-4 1.9-6.5 1.9-5.2 0-9.6-3.5-11.2-8.2H5.9V33A20 20 0 0 0 24 44Z"/><path fill="#FBBC05" d="M12.8 27.7a12 12 0 0 1 0-7.4V15H5.9a20 20 0 0 0 0 18l6.9-5.3Z"/><path fill="#EA4335" d="M24 12.1c2.9 0 5.5 1 7.6 3l5.7-5.7A19 19 0 0 0 24 4 20 20 0 0 0 5.9 15l6.9 5.3c1.6-4.7 6-8.2 11.2-8.2Z"/></svg>
             Entrar com Google
           </button>
-          <button
+          <div className="links-login"><button
             type="button"
             className="botao-texto"
             disabled={ocupado || !firebaseConfigurado}
@@ -155,7 +153,7 @@ export default function Login() {
             onClick={recuperar}
           >
             Esqueci minha senha
-          </button>
+          </button></div>
         </form>
       </section>
     </main>

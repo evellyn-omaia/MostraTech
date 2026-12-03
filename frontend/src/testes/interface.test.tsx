@@ -161,7 +161,7 @@ afterEach(cleanup);
 describe("Modelo compacto e fluxo público", () => {
   it("login sem banners promocionais, com identificação e campos acessíveis", () => {
     mostrar(<Login />);
-    expect(screen.getByRole("heading", { name: "Bem-vindo!" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Bem-vindo(a)!" })).toBeTruthy();
     expect(screen.getByLabelText("E-mail")).toBeTruthy();
     expect(screen.getByLabelText("Senha")).toBeTruthy();
     expect(screen.queryByText(/Grandes ideias/)).toBeNull();

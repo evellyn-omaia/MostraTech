@@ -20,11 +20,13 @@ function ConteudoMostra() {
       className={
         usuario?.perfil === "administrador"
           ? "aplicacao administrativa"
-          : "aplicacao"
+          : "aplicacao publica"
       }
     >
       <header className="cabecalho">
         <Marca />
+        <div className="acoes-cabecalho">
+        <div className="identificacao-conta"><strong>{usuario?.nome || "Visitante"}</strong><span>{usuario?.perfil === "administrador" ? "Administrador" : usuario?.perfil === "professor" ? "Professor" : "Visitante da mostra"}</span></div>
         <button
           className="icone"
           aria-label="Sair"
@@ -32,6 +34,7 @@ function ConteudoMostra() {
         >
           <LogOut size={18} />
         </button>
+        </div>
       </header>
       {(erro || dadosDesatualizados) && (
         <Aviso erro={!!erro}>

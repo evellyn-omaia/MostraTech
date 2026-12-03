@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 import {
   ArrowLeft,
+  ArrowRight,
   Car,
   Check,
   ChevronDown,
@@ -117,8 +118,10 @@ export default function FluxoVotacao() {
                     ) : (
                       <Cog size={21} />
                     )}</span>
-                    <span><strong>{p.nome.replace(/^Prédio\s+/, "")}</strong><small>Conhecer os projetos</small></span>
-                    <ChevronRight size={18} />
+                    <span className="tipo-predio">MOSTRA TÉCNICA</span>
+                    <strong>{p.nome.replace(/^Prédio\s+/, "")}</strong>
+                    <span className="descricao-predio">Conheça os projetos {p.id === "automotiva" ? "da área automotiva" : "das áreas técnicas"} e escolha seu favorito.</span>
+                    <span className="acao-predio">Conhecer os projetos <ArrowRight size={19} /></span>
                   </Link>
                 ))}
               </div>

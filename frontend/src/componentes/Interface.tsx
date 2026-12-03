@@ -30,8 +30,7 @@ export function Marca({ login = false }: { login?: boolean }) {
           alt="SENAI"
           onError={() => definirLogoIndisponivel(true)}
         />
-      ) : null}
-      <span className="nome-aplicacao">AmostraTec</span>
+      ) : <span className="nome-aplicacao">SENAI</span>}
     </div>
   );
 }
