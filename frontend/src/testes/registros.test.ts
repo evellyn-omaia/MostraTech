@@ -3,6 +3,7 @@ import {
   assinarRegistro,
   limparRegistros,
   obterRegistro,
+  tentarNovamente,
 } from "../servicos/registros";
 import { consultar } from "../servicos/rest";
 import { observar } from "../servicos/bancoTempoReal";
@@ -131,4 +132,80 @@ it("atualização concorrente não repõe resposta anterior sobre dados novos", 
   resolver({ antigo: true });
   await anterior;
   expect(r.estado.dados).toEqual({ novo: true });
+});
+
+it("primeira leitura REST carrega dados mesmo sem resposta do listener", async () => {
+  const r = obterRegistro("admin", "equipes", true);
+  assinarRegistro(r, vi.fn());
+  await r.pendente;
+  expect(r.estado).toMatchObject({ dados: { nome: "Inicial" }, recebido: true, carregando: false });
+  await vi.dynamicImportSettled();
+  expect(observar).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(10001);
+  expect(r.estado).toMatchObject({ dados: { nome: "Inicial" }, carregando: false, atualizando: false, confirmado: false });
+  expect(r.estado.erro).toContain("tempo real");
+});
+it("snapshot novo prevalece sobre REST inicial atrasado", async () => {
+  let resolver!: (valor: unknown) => void;
+  vi.mocked(consultar).mockImplementationOnce(() => new Promise(resolve => { resolver = resolve; }));
+  const r = obterRegistro("admin", "equipes", true);
+  assinarRegistro(r, vi.fn());
+  const leitura = r.pendente;
+  await vi.dynamicImportSettled();
+  vi.mocked(observar).mock.calls[0][3](true);
+  vi.mocked(observar).mock.calls[0][1]({ nome: "Snapshot mais recente" });
+  resolver({ nome: "REST antigo" });
+  await leitura;
+  expect(r.estado.dados).toEqual({ nome: "Snapshot mais recente" });
+  expect(r.estado.confirmado).toBe(true);
+});
+it("leitura vazia confirmada difere de consulta ainda não habilitada", async () => {
+  vi.mocked(consultar).mockResolvedValueOnce(null);
+  const r = obterRegistro("admin", "equipes", false);
+  expect(r.estado.recebido).toBe(false);
+  assinarRegistro(r, vi.fn()); await r.pendente;
+  expect(r.estado).toMatchObject({ dados: null, recebido: true, confirmado: true });
+  expect(obterRegistro("admin", null, true).estado.recebido).toBe(false);
+});
+it("falha de rede encerra carregamento e limita repetição a três tentativas espaçadas", async () => {
+  vi.mocked(consultar).mockRejectedValue(Error("Sem rede"));
+  const r = obterRegistro("admin", "equipes", false);
+  assinarRegistro(r, vi.fn()); await r.pendente;
+  expect(r.estado.carregando).toBe(false);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(consultar).toHaveBeenCalledTimes(4);
+  expect(r.estado.erro).not.toBe("");
+});
+it("permissão recusada não gera repetição automática", async () => {
+  vi.mocked(consultar).mockRejectedValue(Object.assign(Error("Recusado"), { code: "database/401" }));
+  const r = obterRegistro("admin", "equipes", false);
+  assinarRegistro(r, vi.fn()); await r.pendente;
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(consultar).toHaveBeenCalledTimes(1);
+});
+
+it("nova tentativa substitui o listener, mantém dados e ignora callback cancelado", async () => {
+  const r = obterRegistro("admin", "equipes", true);
+  assinarRegistro(r, vi.fn()); await r.pendente; await vi.dynamicImportSettled();
+  const callbackAntigo = vi.mocked(observar).mock.calls[0][1];
+  const pararAntigo = vi.mocked(observar).mock.results[0].value;
+  vi.mocked(consultar).mockResolvedValueOnce({ nome: "Dados novos" });
+  tentarNovamente(); await r.pendente; await vi.dynamicImportSettled();
+  callbackAntigo({ nome: "Resposta cancelada" });
+  expect(pararAntigo).toHaveBeenCalledTimes(1);
+  expect(observar).toHaveBeenCalledTimes(2);
+  expect(r.estado.dados).toEqual({ nome: "Dados novos" });
+});
+
+it("leitura REST tardia não esconde uma falha já informada pelo listener", async () => {
+  let resolver!: (valor: unknown) => void;
+  vi.mocked(consultar).mockImplementationOnce(() => new Promise(resolve => { resolver = resolve; }));
+  const r = obterRegistro("admin", "equipes", true);
+  assinarRegistro(r, vi.fn()); const leitura = r.pendente;
+  await vi.dynamicImportSettled();
+  vi.mocked(observar).mock.calls[0][2]();
+  resolver({ nome: "Última leitura válida" }); await leitura;
+  expect(r.estado.dados).toEqual({ nome: "Última leitura válida" });
+  expect(r.estado.erro).toContain("acompanhar");
+  expect(r.estado.confirmado).toBe(false);
 });

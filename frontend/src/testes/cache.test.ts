@@ -53,3 +53,13 @@ it("resposta em trânsito de outra conta não retorna dados privados", async () 
   resolver(new Response(JSON.stringify({ privado: true })));
   await expect(pendente).rejects.toThrow("Sessão alterada");
 });
+
+it("logout e novo login do mesmo UID não aceita resposta da época anterior", async () => {
+  let resolver!: (r: Response) => void;
+  vi.mocked(fetch).mockImplementationOnce(() => new Promise(resolve => { resolver = resolve; }));
+  const pendente = consultar("usuarios/a");
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  limparCache();
+  resolver(new Response(JSON.stringify({ privado: true })));
+  await expect(pendente).rejects.toThrow("Sessão alterada");
+});

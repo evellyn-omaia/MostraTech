@@ -25,6 +25,7 @@ vi.mock("../configuracoes/firebase", () => ({
 }));
 vi.mock("../servicos/dados", () => ({
   executar: vi.fn(),
+  tentarNovamente: vi.fn(),
   useRegistro: vi.fn(),
   mensagem: () => "Não foi possível concluir.",
 }));
@@ -35,6 +36,10 @@ vi.mock("firebase/auth", () => ({
 const mostraVazia = () => ({
   organizacaoCarregando: false,
   equipesCarregando: false,
+  equipesDisponiveis: true,
+  votacaoCarregando: false,
+  votacaoDisponivel: true,
+  dadosDesatualizados: false,
   configuracaoConfirmada: true,
   edicaoId: "amostratec",
   predios: [
@@ -442,4 +447,23 @@ it("cadastro usa curso e turno e resolve a categoria internamente", async () => 
       }),
     ),
   );
+});
+
+it("dashboard não apresenta padrões como dados reais enquanto a edição está sendo consultada", () => {
+  vi.mocked(useMostra).mockReturnValue({ ...mostraVazia(), votacaoCarregando: true, votacaoDisponivel: false, equipesCarregando: true, equipesDisponiveis: false });
+  vi.mocked(useRegistro).mockReturnValue({ dados: null, recebido: false, carregando: false, atualizando: false, confirmado: false, erro: "" });
+  const tela = mostrar(<Dashboard />);
+  expect([...tela.container.querySelectorAll(".indicadores strong")].map(e => e.textContent)).toEqual(["…", "…", "…"]);
+  expect(screen.getByText("Carregando controle da votação…")).toBeTruthy();
+  expect(screen.queryByText("Em preparação")).toBeNull();
+  expect(screen.queryByText("Não definido")).toBeNull();
+  expect(screen.queryByText("Aguardando votação")).toBeNull();
+});
+it("dashboard encerra carregamento quando os dados nunca chegaram e houve falha", () => {
+  vi.mocked(useMostra).mockReturnValue({ ...mostraVazia(), votacaoDisponivel: false, equipesDisponiveis: false, erro: "Sem conexão" });
+  vi.mocked(useRegistro).mockReturnValue({ dados: null, recebido: false, carregando: false, atualizando: false, confirmado: false, erro: "Sem conexão" });
+  const tela = mostrar(<Dashboard />);
+  expect([...tela.container.querySelectorAll(".indicadores strong")].map(e => e.textContent)).toEqual(["—", "—", "—"]);
+  expect(screen.queryByText("Carregando resultados…")).toBeNull();
+  expect(screen.getByText("Controle da votação indisponível. Tente novamente.")).toBeTruthy();
 });
