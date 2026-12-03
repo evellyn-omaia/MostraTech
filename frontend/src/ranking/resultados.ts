@@ -84,7 +84,7 @@ export function gerarCsv(
         e.nomeProjeto,
         e.total,
         e.percentual.toFixed(2),
-        e.posicao,
+        e.total > 0 ? e.posicao : "Aguardando votação",
         e.publico,
         e.professor,
         e.empate ? "Sim" : "Não",

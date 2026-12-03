@@ -2,18 +2,11 @@ import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { Cog, LayoutDashboard, Users } from "lucide-react";
 import Dashboard from "./Dashboard";
 import Equipes from "./Equipes";
-import Cursos from "./Cursos";
+import Organizacao from "./Cursos";
+import { ProvedorResultados } from "./Resultados";
 export default function Administracao() {
   return (
-    <>
-      <main className="pagina-admin">
-        <Routes>
-          <Route path="/admin" element={<Dashboard />} />
-          <Route path="/admin/equipes" element={<Equipes />} />
-          <Route path="/admin/cursos" element={<Cursos />} />
-          <Route path="*" element={<Navigate to="/admin" replace />} />
-        </Routes>
-      </main>
+    <ProvedorResultados>
       <nav className="navegacao-admin" aria-label="Administração">
         <NavLink to="/admin" end>
           <LayoutDashboard size={20} />
@@ -23,11 +16,23 @@ export default function Administracao() {
           <Users size={20} />
           Equipes
         </NavLink>
-        <NavLink to="/admin/cursos">
+        <NavLink to="/admin/organizacao">
           <Cog size={20} />
-          Cursos
+          Organização
         </NavLink>
       </nav>
-    </>
+      <main className="pagina-admin">
+        <Routes>
+          <Route path="/admin" element={<Dashboard />} />
+          <Route path="/admin/equipes" element={<Equipes />} />
+          <Route path="/admin/organizacao" element={<Organizacao />} />
+          <Route
+            path="/admin/cursos"
+            element={<Navigate to="/admin/organizacao" replace />}
+          />
+          <Route path="*" element={<Navigate to="/admin" replace />} />
+        </Routes>
+      </main>
+    </ProvedorResultados>
   );
 }

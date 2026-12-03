@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import {
   createUserWithEmailAndPassword,
   sendEmailVerification,
@@ -16,6 +17,7 @@ export default function Login() {
   const [senha, definirSenha] = useState("");
   const [aviso, definirAviso] = useState("");
   const [ocupado, definirOcupado] = useState(false);
+  const [mostrarSenha, definirMostrarSenha] = useState(false);
   async function entrar(evento: FormEvent) {
     evento.preventDefault();
     if (ocupado) return;
@@ -82,37 +84,44 @@ export default function Login() {
     <main className="cartao-login">
       <header className="cabecalho-login">
         <Marca login />
+        <p>Sistema de votação da Mostra Técnica</p>
       </header>
       <section className="corpo-login">
-        <h1>Entrar</h1>
-        <p className="descricao-login">Sistema de votação</p>
+        <h1>Bem-vindo!</h1>
+        <p className="descricao-login">Entre para conhecer os projetos e votar.</p>
         {!firebaseConfigurado && (
           <Aviso>O acesso aguarda a configuração do Firebase.</Aviso>
         )}
         <form onSubmit={entrar}>
           <label>
-            <span className="somente-leitor">E-mail</span>
+            E-mail
+            <span className="campo-icone"><Mail size={18} aria-hidden="true" />
             <input
               aria-label="E-mail"
               type="email"
-              placeholder="E-mail"
+              placeholder="Digite seu e-mail"
               required
               autoComplete="username"
               value={email}
               onChange={(e) => definirEmail(e.target.value)}
             />
+            </span>
           </label>
           <label>
-            <span className="somente-leitor">Senha</span>
+            Senha
+            <span className="campo-icone"><LockKeyhole size={18} aria-hidden="true" />
             <input
               aria-label="Senha"
-              type="password"
-              placeholder="Senha"
+              type={mostrarSenha ? "text" : "password"}
+              placeholder="Digite sua senha"
               required
               autoComplete="current-password"
               value={senha}
               onChange={(e) => definirSenha(e.target.value)}
             />
+            <button type="button" className="revelar-senha" aria-label={mostrarSenha ? "Ocultar senha" : "Mostrar senha"} aria-pressed={mostrarSenha} onClick={() => definirMostrarSenha(!mostrarSenha)}>
+              {mostrarSenha ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button></span>
           </label>
           {aviso && <Aviso>{aviso}</Aviso>}
           <button
@@ -121,12 +130,14 @@ export default function Login() {
           >
             {ocupado ? "Entrando…" : "Entrar"}
           </button>
+          <div className="separador-login"><span>ou continue com</span></div>
           <button
             type="button"
             className="secundario"
             disabled={ocupado || !firebaseConfigurado}
             onClick={google}
           >
+            <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.2h6.7c3.9-3.6 6-8.9 6-15.1Z"/><path fill="#34A853" d="M24 44c5.4 0 9.9-1.8 13.2-4.8l-6.7-5.2c-1.8 1.2-4 1.9-6.5 1.9-5.2 0-9.6-3.5-11.2-8.2H5.9V33A20 20 0 0 0 24 44Z"/><path fill="#FBBC05" d="M12.8 27.7a12 12 0 0 1 0-7.4V15H5.9a20 20 0 0 0 0 18l6.9-5.3Z"/><path fill="#EA4335" d="M24 12.1c2.9 0 5.5 1 7.6 3l5.7-5.7A19 19 0 0 0 24 4 20 20 0 0 0 5.9 15l6.9 5.3c1.6-4.7 6-8.2 11.2-8.2Z"/></svg>
             Entrar com Google
           </button>
           <button

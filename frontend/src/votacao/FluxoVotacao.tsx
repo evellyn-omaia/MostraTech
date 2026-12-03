@@ -15,6 +15,9 @@ import {
   Cog,
   Moon,
   Sun,
+  Vote,
+  CircleCheck,
+  MapPin,
 } from "lucide-react";
 import { useMostra } from "../organizacao/Mostra";
 import { useSessao } from "../autenticacao/Sessao";
@@ -22,6 +25,7 @@ import { executar, mensagem, useRegistro } from "../servicos/dados";
 import { Aviso, FotoProjeto, Modal } from "../componentes/Interface";
 import type { Equipe, Voto } from "../tipos";
 import { votacaoAberta } from "../contratos/mostra";
+import { agoraServidor } from "../servicos/rest";
 export default function FluxoVotacao() {
   const mostra = useMostra();
   const { conta } = useSessao();
@@ -34,9 +38,9 @@ export default function FluxoVotacao() {
   const [selecionada, definirSelecionada] = useState<Equipe | null>(null);
   const [ocupado, definirOcupado] = useState(false);
   const [aviso, definirAviso] = useState("");
-  const [agora, definirAgora] = useState(() => Date.now());
+  const [agora, definirAgora] = useState(agoraServidor);
   useEffect(() => {
-    const intervalo = window.setInterval(() => definirAgora(Date.now()), 30000);
+    const intervalo = window.setInterval(() => definirAgora(agoraServidor()), 1000);
     return () => window.clearInterval(intervalo);
   }, []);
   const votos = useRegistro<Record<string, Voto>>(
@@ -58,6 +62,10 @@ export default function FluxoVotacao() {
   const aberta = votacaoAberta(mostra.votacao, agora);
   async function votar() {
     if (!selecionada || ocupado) return;
+    if (!votacaoAberta(mostra.votacao, agoraServidor())) {
+      definirAviso("A votação não está no período permitido. Atualize a página.");
+      return;
+    }
     definirOcupado(true);
     definirAviso("");
     try {
@@ -67,7 +75,7 @@ export default function FluxoVotacao() {
       });
       definirSelecionada(null);
       definirAviso(
-        "Voto registrado com sucesso. Você pode continuar nas outras categorias.",
+        `Voto registrado com sucesso em ${selecionada.nomeProjeto}. Você pode continuar nas outras categorias.`,
       );
     } catch (erro) {
       definirAviso(mensagem(erro));
@@ -94,7 +102,9 @@ export default function FluxoVotacao() {
           path="/predios"
           element={
             <>
+              <p className="sobretitulo">Mostra Técnica</p>
               <h1>Selecione o prédio</h1>
+              <p className="contexto">Escolha o local que deseja visitar.</p>
               <div className="lista-predios">
                 {mostra.predios.map((p) => (
                   <Link
@@ -102,12 +112,12 @@ export default function FluxoVotacao() {
                     key={p.id}
                     to={"/categorias?" + new URLSearchParams({ predio: p.id })}
                   >
-                    {p.id === "automotiva" ? (
+                    <span className="icone-predio">{p.id === "automotiva" ? (
                       <Car size={21} />
                     ) : (
                       <Cog size={21} />
-                    )}
-                    <span>{p.nome.replace(/^Prédio\s+/, "")}</span>
+                    )}</span>
+                    <span><strong>{p.nome.replace(/^Prédio\s+/, "")}</strong><small>Conhecer os projetos</small></span>
                     <ChevronRight size={18} />
                   </Link>
                 ))}
@@ -127,7 +137,7 @@ export default function FluxoVotacao() {
                   <ArrowLeft size={17} /> Prédios
                 </Link>
                 <h1>Selecione o turno e o curso</h1>
-                <p className="contexto">{predio.nome}</p>
+                <p className="contexto local"><MapPin size={15} />{predio.nome}</p>
                 <div className="acordeoes">
                   {mostra.turnos.map((t) => (
                     <section className="acordeao" key={t.id}>
@@ -160,12 +170,13 @@ export default function FluxoVotacao() {
                                 to={"/equipes" + contexto(c.id)}
                               >
                                 <Cog size={17} />
-                                <span>
+                                <span className="nome-curso">
                                   {
                                     mostra.cursos.find(
                                       (x) => x.id === c.cursoId,
                                     )?.nome
                                   }
+                                  <small>Conhecer projetos</small>
                                 </span>
                                 {votos.dados?.[c.id] ? (
                                   <span className="confirmado">
@@ -209,7 +220,7 @@ export default function FluxoVotacao() {
                   {predio.nome} · Escolha um projeto para votar.
                 </p>
                 {votos.dados?.[categoriaId] ? (
-                  <Aviso>Você já votou nesta categoria.</Aviso>
+                  <div className="sucesso-voto" role="status"><CircleCheck size={22} /><span>Seu voto foi registrado. Você já votou nesta categoria.</span></div>
                 ) : (
                   !aberta && (
                     <Aviso>
@@ -231,7 +242,7 @@ export default function FluxoVotacao() {
                           e.categoriaId === categoriaId,
                       )
                       .map((e) => (
-                        <article className="card-projeto" key={e.id}>
+                        <article className={"card-projeto" + (votos.dados?.[categoriaId]?.equipeId === e.id ? " escolhido" : "")} key={e.id}>
                           <FotoProjeto url={e.fotoUrl} nome={e.nomeProjeto} />
                           <div className="corpo-projeto">
                             <h2>{e.nomeProjeto}</h2>
@@ -248,9 +259,9 @@ export default function FluxoVotacao() {
                                 definirSelecionada(e);
                               }}
                             >
-                              {votos.dados?.[categoriaId]?.equipeId === e.id
+                              <Vote size={18} />{votos.dados?.[categoriaId]?.equipeId === e.id
                                 ? "Voto confirmado"
-                                : "Votar"}
+                                : "Votar neste projeto"}
                             </button>
                           </div>
                         </article>
@@ -281,9 +292,7 @@ export default function FluxoVotacao() {
           ocupado={ocupado}
           fechar={() => definirSelecionada(null)}
         >
-          <p>
-            Votar em <strong>{selecionada.nomeProjeto}</strong>?
-          </p>
+          <div className="resumo-escolha"><FotoProjeto url={selecionada.fotoUrl} nome={selecionada.nomeProjeto} /><div><strong>{selecionada.nomeProjeto}</strong><p className="contexto">{mostra.cursos.find(c => c.id === categoria?.cursoId)?.nome} · {mostra.turnos.find(t => t.id === categoria?.turnoId)?.nome}</p></div></div>
           <p>Após confirmar, seu voto não poderá ser alterado.</p>
           {aviso && <Aviso erro>{aviso}</Aviso>}
           <div className="acoes-modal">
@@ -295,7 +304,7 @@ export default function FluxoVotacao() {
               Cancelar
             </button>
             <button disabled={ocupado} onClick={votar}>
-              {ocupado ? "Confirmando…" : "Confirmar"}
+              {ocupado ? "Registrando voto..." : "Confirmar voto"}
             </button>
           </div>
         </Modal>

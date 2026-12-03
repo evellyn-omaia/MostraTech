@@ -1,7 +1,7 @@
 ﻿:root {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   color: #102440;
-  background: #f5f7fb;
+  background: #f4f7fc;
   font-synthesis: none;
   font-weight: 400;
   font-size: 16px;
@@ -34,9 +34,9 @@ button,
 .botao {
   min-height: 44px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 9px;
   padding: 10px 16px;
-  background: #0050b3;
+  background: #0055b8;
   color: #fff;
   font-weight: 600;
   cursor: pointer;
@@ -62,7 +62,7 @@ textarea {
   min-width: 0;
   min-height: 44px;
   border: 1px solid #dce5ef;
-  border-radius: 5px;
+  border-radius: 9px;
   background: #fff;
   padding: 10px;
   color: #102440;
@@ -97,8 +97,8 @@ p {
   overflow-wrap: anywhere;
 }
 h1 {
-  font-size: 21px;
-  font-weight: 500;
+  font-size: clamp(22px, 3vw, 28px);
+  font-weight: 650;
   margin: 0 0 16px;
   line-height: 1.35;
 }
@@ -130,7 +130,7 @@ svg {
 .aplicacao {
   background: #fff;
   border: 1px solid #dce5ef;
-  border-radius: 9px;
+  border-radius: 16px;
   max-width: 980px;
   margin: 16px auto;
   overflow: clip;
@@ -350,7 +350,7 @@ svg {
 }
 .cartao-login {
   width: calc(100% - 32px);
-  max-width: 380px;
+  max-width: 430px;
   margin: 24px auto;
   background: #fff;
   border: 1px solid #dce5ef;
@@ -886,4 +886,254 @@ progress::-webkit-progress-value {
   .marca {
     font-size: 15px;
   }
+}
+
+/* A administração aproveita a tela; a experiência pública mantém suas medidas. */
+.organizacao-predios {
+  display: grid;
+  gap: 18px;
+}
+.organizacao-predios > .skeleton { grid-column: 1 / -1; }
+.predio-organizacao {
+  min-width: 0;
+  margin: 0;
+}
+.predio-organizacao h2 {
+  color: #003478;
+}
+.predio-organizacao table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 14px;
+}
+.predio-organizacao th,
+.predio-organizacao td {
+  border-bottom: 1px solid #e7edf4;
+  padding: 10px 4px;
+  text-align: center;
+}
+.predio-organizacao th:first-child {
+  text-align: left;
+  width: 50%;
+  overflow-wrap: anywhere;
+}
+.predio-organizacao thead th {
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 500;
+}
+.selecao-turno {
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.selecao-turno input {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  margin: 0;
+  accent-color: #0050b3;
+}
+.resumo-votacao {
+  background: #f8fbff;
+}
+.resumo-votacao dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  margin: 0 0 12px;
+}
+.resumo-votacao dt {
+  font-size: 12px;
+  color: #64748b;
+}
+.resumo-votacao dd {
+  margin: 5px 0 0;
+  font-size: 14px;
+}
+.skeleton {
+  min-height: 72px;
+  border-radius: 6px;
+  padding: 20px;
+  background: #f0f5fa;
+  color: #64748b;
+  font-size: 13px;
+  margin: 12px 0;
+}
+.modal:has(.codigos) {
+  max-width: 760px;
+}
+@media (min-width: 900px) {
+  .aplicacao.administrativa {
+    max-width: 1600px;
+    width: calc(100% - 48px);
+    margin: 20px auto;
+  }
+  .administrativa .cabecalho {
+    min-height: 52px;
+    padding: 4px 24px;
+  }
+  .administrativa .navegacao-admin {
+    position: relative;
+    top: auto;
+    bottom: auto;
+    left: auto;
+    right: auto;
+    transform: none;
+    max-width: none;
+    width: 100%;
+    border: 0;
+    border-bottom: 1px solid #dce5ef;
+    border-radius: 0;
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .administrativa .navegacao-admin a {
+    flex: 0 1 180px;
+    flex-direction: row;
+    gap: 8px;
+    min-height: 48px;
+    font-size: 14px;
+  }
+  .administrativa .pagina-admin {
+    padding: 24px;
+    min-height: 580px;
+  }
+  .organizacao-predios {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .administrativa .rankings {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .administrativa .equipes-admin {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Identidade institucional, sem fontes ou bibliotecas adicionais. */
+button, a, input, select, textarea { transition: background-color .16s, border-color .16s, box-shadow .16s; }
+input:focus, select:focus, textarea:focus { border-color: #0055b8; }
+.aplicacao { box-shadow: 0 8px 32px #00347808; }
+.cabecalho { min-height: 66px; }
+.marca { gap: 16px; }
+.marca > img { width: 108px; max-height: 40px; object-fit: contain; background: white; padding: 5px; border-radius: 4px; }
+.marca:has(img) .nome-aplicacao { border-left: 1px solid #ffffff60; padding-left: 16px; }
+.marca-login { gap: 16px; font-size: 21px; }
+.marca-login > img { width: 170px; max-height: 58px; height: auto; padding: 8px; }
+.marca-login:has(img) .nome-aplicacao { border-left: 0; border-top: 1px solid #ffffff50; padding: 14px 32px 0; }
+body:has(.cartao-login) #root { min-height: 100dvh; display: grid; place-items: center; padding: 20px 0; }
+.cartao-login { margin: 0 auto; border-radius: 18px; box-shadow: 0 16px 48px #00347812; }
+.cabecalho-login { padding: 26px 24px 20px; text-align: center; }
+.cabecalho-login p { color: #e8f2fc; font-size: 12px; margin: 10px 0 0; }
+.corpo-login { padding: 25px 26px; }
+.corpo-login h1 { font-size: 23px; font-weight: 650; margin-bottom: 6px; }
+.descricao-login { font-size: 13px; margin-bottom: 22px; }
+.corpo-login form { gap: 14px; }
+.campo-icone { display: flex; position: relative; align-items: center; margin-top: 7px; }
+.campo-icone > svg { position: absolute; left: 13px; color: #64748b; pointer-events: none; }
+.campo-icone input { padding-left: 41px; min-height: 46px; }
+.campo-icone:has(.revelar-senha) input { padding-right: 48px; }
+button.revelar-senha { position: absolute; right: 2px; top: 1px; padding: 8px; width: 42px; color: #64748b; background: transparent; }
+button.revelar-senha:hover { background: #e8f2fc; }
+.separador-login { display: flex; align-items: center; gap: 10px; color: #64748b; font-size: 12px; }
+.separador-login::before, .separador-login::after { content: ''; flex: 1; height: 1px; background: #e2e8f0; }
+.corpo-login .botao-texto { min-height: 34px; font-size: 13px; text-decoration: none; }
+.sobretitulo { font-size: 12px; font-weight: 600; color: #64748b; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px; }
+.lista-predios { margin-top: 24px; gap: 16px; }
+.opcao-predio { background: white; border: 1px solid #e2e8f0; border-radius: 14px; padding: 20px; gap: 16px; min-height: 104px; box-shadow: 0 2px 6px #00347804; }
+.opcao-predio:hover { border-color: #92b9e8; background: #f8fbff; box-shadow: 0 5px 14px #0034780a; }
+.icone-predio { display: grid; place-items: center; background: #e8f2fc; border-radius: 12px; width: 56px; height: 56px; flex-shrink: 0; }
+.icone-predio svg { width: 28px; height: 28px; }
+.opcao-predio strong { display: block; font-size: 18px; font-weight: 600; }
+.opcao-predio small, .nome-curso small { display: block; font-size: 12px; margin-top: 5px; color: #52667f; font-weight: 400; }
+.local { display: flex; gap: 6px; align-items: center; }
+.acordeoes { margin-top: 24px; gap: 14px; }
+.acordeao { border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; }
+.turno { border-radius: 0; min-height: 56px; font-weight: 600; }
+.lista-cursos { padding: 12px; gap: 10px; }
+.opcao-curso { min-height: 68px; border-radius: 9px; padding: 12px; }
+.card-projeto { border-radius: 14px; box-shadow: 0 4px 16px #00347809; background: white; }
+.card-projeto.escolhido { border: 2px solid #25855b; }
+.corpo-projeto { padding: 20px; }
+.corpo-projeto h2 { font-size: 20px; font-weight: 650; margin-bottom: 10px; }
+.corpo-projeto p { line-height: 1.65; margin-bottom: 18px; }
+.corpo-projeto button { min-height: 46px; }
+button.ampliar-foto { display: block; background: transparent; padding: 0; border: 0; border-radius: 0; width: 100%; height: 100%; min-height: 0; }
+.ampliar-foto img { object-fit: contain; }
+.foto-ampliada { width: 100%; max-height: 75dvh; object-fit: contain; }
+.modal:has(.foto-ampliada) { max-width: 1000px; }
+.resumo-escolha { display: flex; gap: 16px; align-items: center; padding: 14px; background: #f4f7fc; border-radius: 12px; margin-bottom: 18px; }
+.resumo-escolha .foto-projeto { width: 88px; border-radius: 8px; }
+.resumo-escolha strong { display: block; margin-bottom: 6px; }
+.resumo-escolha p { margin: 0; }
+.sucesso-voto { display: flex; align-items: center; gap: 10px; border: 1px solid #b8ddcb; border-radius: 10px; background: #effaf4; color: #17613f; padding: 15px; font-size: 14px; margin: 16px 0; }
+.modal { border-radius: 16px; padding: 24px; }
+.titulo-modal { padding-bottom: 14px; border-bottom: 1px solid #e2e8f0; margin-bottom: 20px; }
+.acoes-modal { padding-top: 16px; border-top: 1px solid #e2e8f0; }
+.pagina-admin { background: #f4f7fc; }
+.painel, .ranking { background: white; border-radius: 12px; border-color: #e2e8f0; }
+.resumo-votacao { border-left: 4px solid #0055b8; }
+.indicadores { gap: 16px; }
+.indicadores article { border-radius: 12px; padding: 20px; gap: 8px 12px; box-shadow: 0 2px 8px #00347805; grid-template-columns: 44px 1fr; }
+.indicadores svg { box-sizing: content-box; padding: 11px; border-radius: 11px; background: #e8f2fc; width: 22px; height: 22px; }
+.indicadores strong { font-size: 32px; font-weight: 650; line-height: 1.1; }
+.indicadores span { font-size: 13px; }
+.grupo-ranking > h2 { padding: 14px 16px; border-radius: 10px; }
+.ranking { min-width: 0; padding: 18px; }
+.ranking summary small { display: block; margin: 6px 0 0; }
+.lider { border-radius: 7px; padding: 10px; }
+.equipes-admin, .administrativa .equipes-admin { grid-template-columns: 1fr; gap: 12px; }
+.equipe-admin { display: flex; align-items: flex-start; gap: 16px; padding: 16px; border-radius: 12px; background: white; }
+.equipe-admin .foto-projeto { width: 76px; aspect-ratio: 1; border-radius: 10px; }
+.corpo-equipe { padding: 0; flex: 1; min-width: 0; }
+.corpo-equipe h2 { font-size: 16px; margin-bottom: 5px; }
+.corpo-equipe p { margin-bottom: 5px; font-size: 13px; }
+.situacao-equipe { border-radius: 20px; font-size: 11px; background: #edf7f1; color: #17613f; }
+.acoes-equipe { gap: 8px; }
+.acoes-equipe button { min-height: 40px; font-size: 12px; padding: 8px 10px; }
+.campos-equipe { display: grid; gap: 12px; }
+.upload-foto { border: 1px dashed #92b9e8; background: #f8fbff; border-radius: 12px; padding: 18px; }
+.upload-foto > span { display: flex; align-items: center; gap: 10px; color: #003478; margin-bottom: 12px; }
+.upload-foto input { padding: 8px; font-size: 12px; }
+.upload-foto input::file-selector-button { border: 0; border-radius: 5px; padding: 8px; margin-right: 8px; color: #003478; background: #e8f2fc; cursor: pointer; }
+.upload-foto small { display: block; margin-top: 8px; }
+.predio-organizacao { overflow: hidden; padding: 0 20px 16px; }
+.predio-organizacao h2 { background: #e8f2fc; margin: 0 -20px 12px; padding: 18px 20px; font-size: 18px; }
+.predio-organizacao tbody tr:hover { background: #f8fbff; }
+.predio-organizacao td { padding: 12px 4px; }
+.codigos > * { min-width: 0; }
+@media (min-width: 600px) {
+  .cartao-login { margin: 0 auto; }
+  .pagina-publica { padding: 30px; }
+  .aplicacao:not(.administrativa) { max-width: 660px; }
+  .projetos { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+  .indicadores article:last-child { grid-template-columns: 44px 1fr; }
+  .campos-equipe { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .corpo-equipe { position: relative; padding-right: 200px; min-height: 80px; }
+  .acoes-equipe { position: absolute; right: 0; top: 12px; margin: 0; }
+}
+@media (min-width: 900px) {
+  .aplicacao.administrativa { max-width: 1280px; }
+  .aplicacao:not(.administrativa):has(.projetos) { max-width: 1120px; }
+  .projetos { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .projetos:has(> :only-child) { max-width: 600px; margin: auto; }
+  .administrativa .navegacao-admin { padding: 0 20px; }
+  .navegacao-admin a.active { box-shadow: inset 0 -3px #0055b8; }
+  .administrativa .pagina-admin { padding: 28px; }
+}
+@media (max-width: 599px) {
+  .aplicacao { margin: 12px; border-radius: 14px; }
+  .indicadores article { padding: 14px; gap: 8px; grid-template-columns: 1fr; }
+  .indicadores article > svg { grid-row: auto; }
+  .indicadores article:last-child { grid-template-columns: 44px 40px 1fr; gap: 10px; }
+  .indicadores strong { font-size: 28px; }
+  .indicadores span { font-size: 12px; }
+  .modal { padding: 18px; }
+  .acoes-modal > button { flex: 1; }
+  .corpo-login { padding: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }

@@ -89,7 +89,11 @@ await db("", {
     mecatronica: { id: "mecatronica", nome: "Mecatrônica", ativo: true },
     automotiva: { id: "automotiva", nome: "Automotiva", ativo: true },
   },
-  cursos: { mecanica: { id: "mecanica", nome: "Mecânica", ativo: true } },
+  cursos: {
+    automotiva: { id: "automotiva", nome: "Automotiva", ativo: true },
+    mecanica: { id: "mecanica", nome: "Mecânica", ativo: true },
+    mecatronica: { id: "mecatronica", nome: "Mecatrônica", ativo: true },
+  },
   turnos: {
     tarde: { id: "tarde", nome: "Tarde", ativo: true },
     noite: { id: "noite", nome: "Noite", ativo: true },
@@ -111,32 +115,51 @@ await db("", {
     },
   },
 });
+const modo = process.env.MODO_NAVEGADOR || "dev";
+const env = {
+  ...process.env,
+  VITE_USE_EMULATORS: "true",
+  VITE_FIREBASE_API_KEY: "fake",
+  VITE_FIREBASE_PROJECT_ID: projeto,
+  VITE_FIREBASE_AUTH_DOMAIN: `${projeto}.firebaseapp.com`,
+  VITE_FIREBASE_DATABASE_URL: `https://${projeto}-default-rtdb.firebaseio.com`,
+  VITE_PUBLIC_APP_URL: "https://mostratec-d6243.web.app",
+};
+const dist = new URL(
+  "../test-results/navegador-dist",
+  import.meta.url,
+).pathname.replace(/^\/(?:([A-Z]:))/i, "$1");
+if (modo === "producao") {
+  const build = spawn(
+    process.execPath,
+    [
+      "frontend/node_modules/vite/bin/vite.js",
+      "build",
+      "frontend",
+      "--mode",
+      "benchmark",
+      "--outDir",
+      dist,
+      "--emptyOutDir",
+    ],
+    { env, windowsHide: true, stdio: "inherit" },
+  );
+  assert.equal(await new Promise((resolve) => build.on("exit", resolve)), 0);
+}
+const args =
+  modo === "producao"
+    ? [
+        "frontend/node_modules/vite/bin/vite.js",
+        "preview",
+        "frontend",
+        "--outDir",
+        dist,
+      ]
+    : ["frontend/node_modules/vite/bin/vite.js", "frontend", "--bypass-lock"];
 const vite = spawn(
   process.execPath,
-  [
-    "frontend/node_modules/vite/bin/vite.js",
-    "frontend",
-    "--host",
-    "127.0.0.1",
-    "--port",
-    "5179",
-    "--strictPort",
-    "--bypass-lock",
-  ],
-  {
-    cwd: process.cwd(),
-    windowsHide: true,
-    stdio: "ignore",
-    env: {
-      ...process.env,
-      VITE_USE_EMULATORS: "true",
-      VITE_FIREBASE_API_KEY: "fake",
-      VITE_FIREBASE_PROJECT_ID: projeto,
-      VITE_FIREBASE_AUTH_DOMAIN: `${projeto}.firebaseapp.com`,
-      VITE_FIREBASE_DATABASE_URL: `https://${projeto}-default-rtdb.firebaseio.com`,
-      VITE_PUBLIC_APP_URL: "https://mostratec-d6243.web.app",
-    },
-  },
+  [...args, "--host", "127.0.0.1", "--port", "5179", "--strictPort"],
+  { cwd: process.cwd(), windowsHide: true, stdio: "ignore", env },
 );
 let navegador, pagina;
 try {
@@ -166,6 +189,12 @@ try {
   observar(pagina);
   async function login(p, c, rota = "/") {
     await p.goto(origem + rota);
+    if (c === administrador) {
+      await p.screenshot({ path: "test-results/login-desktop.png", fullPage: true });
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.screenshot({ path: "test-results/login-mobile.png", fullPage: true });
+      await p.setViewportSize({ width: 1280, height: 900 });
+    }
     await p.getByLabel("E-mail", { exact: true }).fill(c.email);
     await p.getByLabel("Senha", { exact: true }).fill(senha);
     await p.getByRole("button", { name: "Entrar", exact: true }).click();
@@ -184,17 +213,41 @@ try {
     fullPage: true,
   });
   console.log("Dashboard vazio aprovado.");
-  await pagina.getByRole("link", { name: "Cursos", exact: true }).click();
-  await expect(pagina.locator(".codigo-predio img")).toHaveCount(2);
-  const cursoNoite = pagina
-    .locator(".curso-turno")
-    .filter({ has: pagina.getByRole("heading", { name: /Noite/ }) });
-  await cursoNoite
-    .getByRole("checkbox", { name: "Automotiva", exact: true })
+  await pagina.getByRole("link", { name: "Organização", exact: true }).click();
+  await expect(pagina.locator(".codigo-predio img")).toHaveCount(0);
+  await expect(pagina.locator(".organizacao-predios .skeleton")).toHaveCount(0);
+  await pagina.screenshot({
+    path: "test-results/organizacao-desktop.png",
+    fullPage: true,
+  });
+  for (const largura of [320, 390, 1440]) {
+    await pagina.setViewportSize({ width: largura, height: 900 });
+    assert.ok(
+      await pagina.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      `Overflow Organização: ${largura}`,
+    );
+  }
+  await pagina.setViewportSize({ width: 390, height: 844 });
+  await pagina.screenshot({
+    path: "test-results/organizacao-mobile.png",
+    fullPage: true,
+  });
+  await pagina.setViewportSize({ width: 1280, height: 900 });
+  await pagina
+    .getByRole("button", { name: "QR Codes dos prédios", exact: true })
     .click();
-  await expect(
-    cursoNoite.getByRole("checkbox", { name: "Automotiva", exact: true }),
-  ).toBeChecked();
+  await expect(pagina.locator(".codigo-predio img")).toHaveCount(2);
+  await pagina.screenshot({ path: "test-results/qr-codes.png", fullPage: true });
+  await pagina.getByRole("button", { name: "Fechar", exact: true }).click();
+  await expect(pagina.getByRole("dialog")).toHaveCount(0);
+  const cursoNoite = pagina.getByRole("checkbox", {
+    name: "Automotiva · Mecânica · Noite",
+    exact: true,
+  });
+  await cursoNoite.click();
+  await expect(cursoNoite).toBeChecked();
   assert.equal(
     await db(
       "configuracoes/amostratec/categoriasPorCursoTurno/mecanica_noite",
@@ -205,6 +258,7 @@ try {
   );
   await pagina.getByRole("link", { name: "Equipes", exact: true }).click();
   await pagina.getByRole("button", { name: "Adicionar equipe" }).click();
+  await pagina.screenshot({ path: "test-results/cadastro-equipe.png", fullPage: true });
   await pagina
     .getByLabel("Nome do projeto", { exact: true })
     .fill("Projeto com fotografia");
@@ -247,6 +301,7 @@ try {
   await pagina.getByRole("button", { name: "Salvar equipe" }).click();
   await expect(pagina.getByText("Equipe salva com sucesso.")).toBeVisible();
   await expect(pagina.getByAltText("Projeto com fotografia")).toBeVisible();
+  await pagina.screenshot({ path: "test-results/equipes-desktop.png", fullPage: true });
   const equipes = await db("equipes", undefined, "GET"),
     id = Object.keys(equipes)[0];
   const foto = await db(`imagens/${id}`, undefined, "GET");
@@ -269,13 +324,11 @@ try {
     ctx.fillRect(0, 0, 1600, 900);
     return c.toDataURL("image/png").split(",")[1];
   });
-  await pagina
-    .locator('input[type="file"]')
-    .setInputFiles({
-      name: "substituta.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(imagemNova, "base64"),
-    });
+  await pagina.locator('input[type="file"]').setInputFiles({
+    name: "substituta.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(imagemNova, "base64"),
+  });
   await pagina.getByRole("button", { name: "Salvar equipe" }).click();
   await expect(
     pagina.getByRole("heading", { name: "Projeto atualizado", exact: true }),
@@ -302,14 +355,12 @@ try {
     id: "temporaria",
     nomeProjeto: "Projeto temporário",
   });
-  const temporaria = pagina
-    .locator(".equipe-admin")
-    .filter({
-      has: pagina.getByRole("heading", {
-        name: "Projeto temporário",
-        exact: true,
-      }),
-    });
+  const temporaria = pagina.locator(".equipe-admin").filter({
+    has: pagina.getByRole("heading", {
+      name: "Projeto temporário",
+      exact: true,
+    }),
+  });
   await temporaria
     .getByRole("button", { name: "Remover", exact: true })
     .click();
@@ -317,7 +368,7 @@ try {
   await expect(
     temporaria.getByText("Arquivada", { exact: true }),
   ).toBeVisible();
-  await pagina.getByRole("link", { name: "Cursos", exact: true }).click();
+  await pagina.getByRole("link", { name: "Dashboard", exact: true }).click();
   await pagina.getByText("Controle da votação", { exact: true }).click();
   const horario = (valor) =>
     new Date(valor - 3 * 60 * 60 * 1000).toISOString().slice(0, 16);
@@ -347,13 +398,38 @@ try {
   await expect(
     eleitor.getByRole("heading", { name: "Selecione o turno e o curso" }),
   ).toBeVisible();
+  await eleitor.screenshot({ path: "test-results/turno-curso.png", fullPage: true });
+  await eleitor.getByRole("link", { name: "Prédios", exact: true }).click();
+  await eleitor.screenshot({ path: "test-results/predios.png", fullPage: true });
+  await eleitor.getByRole("link", { name: /Mecatrônica/ }).click();
   await eleitor.getByRole("link", { name: /Mecânica/ }).click();
   await expect(eleitor.getByAltText("Projeto atualizado")).toBeVisible();
-  await eleitor.getByRole("button", { name: "Votar", exact: true }).click();
+  const ampliarFoto = eleitor.getByRole("button", { name: "Ampliar fotografia de Projeto atualizado", exact: true });
+  await ampliarFoto.click();
+  await expect(eleitor.getByRole("dialog", { name: "Projeto atualizado", exact: true })).toBeVisible();
+  await eleitor.keyboard.press("Escape");
+  await expect(eleitor.getByRole("dialog")).toHaveCount(0);
+  await expect(ampliarFoto).toBeFocused();
+  const alturaFoto = await eleitor.getByAltText("Projeto atualizado", { exact: true }).evaluate(async (img) => {
+    await img.decode();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return img.getBoundingClientRect().height;
+  });
+  assert.ok(alturaFoto > 0, "A fotografia deve continuar visível depois de fechar a ampliação.");
+  await eleitor.screenshot({ path: "test-results/projetos-mobile.png", fullPage: true });
+  await eleitor.setViewportSize({ width: 1280, height: 900 });
+  await eleitor.screenshot({ path: "test-results/projetos-desktop.png", fullPage: true });
+  await eleitor.setViewportSize({ width: 390, height: 844 });
+  await eleitor.getByRole("button", { name: "Votar neste projeto", exact: true }).click();
+  await eleitor.screenshot({ path: "test-results/confirmacao-voto.png", fullPage: true });
   await eleitor.getByRole("button", { name: "Cancelar", exact: true }).click();
-  await eleitor.getByRole("button", { name: "Votar", exact: true }).click();
-  await eleitor.getByRole("button", { name: "Confirmar", exact: true }).click();
+  await eleitor.getByRole("button", { name: "Votar neste projeto", exact: true }).click();
+  await eleitor.getByRole("button", { name: "Confirmar voto", exact: true }).click();
   await expect(eleitor.getByText(/Voto registrado com sucesso/)).toBeVisible();
+  const persistido = await db(`votos/amostratec/${publico.localId}/amostratec_mecanica_tarde`, undefined, "GET");
+  assert.equal(persistido.equipeId, id);
+  assert.equal(typeof persistido.registradoEm, "number");
+  await eleitor.screenshot({ path: "test-results/voto-sucesso.png", fullPage: true });
   await expect(
     eleitor.getByRole("button", { name: "Voto confirmado" }),
   ).toBeDisabled();
@@ -400,17 +476,44 @@ try {
     path: "test-results/dashboard-desktop.png",
     fullPage: true,
   });
+  await pagina.setViewportSize({ width: 390, height: 844 });
+  await pagina.screenshot({ path: "test-results/dashboard-mobile.png", fullPage: true });
   const novo = await conta("novo-perfil-visual");
   const contextoNovo = await navegador.newContext();
-  const novoVisitante = await contextoNovo.newPage(); observar(novoVisitante);
+  const novoVisitante = await contextoNovo.newPage();
+  observar(novoVisitante);
   await login(novoVisitante, novo, "/?predio=mecatronica");
-  await expect(novoVisitante.getByRole("heading", { name: "Selecione o turno e o curso" })).toBeVisible();
+  await expect(
+    novoVisitante.getByRole("heading", { name: "Selecione o turno e o curso" }),
+  ).toBeVisible();
   const perfilCriado = await db(`usuarios/${novo.localId}`, undefined, "GET");
-  assert.equal(perfilCriado.perfil, "publico"); assert.equal(perfilCriado.email, novo.email);
+  assert.equal(perfilCriado.perfil, "publico");
+  assert.equal(perfilCriado.email, novo.email);
+  const contextoGoogle = await navegador.newContext();
+  const visitanteGoogle = await contextoGoogle.newPage();
+  observar(visitanteGoogle);
+  await visitanteGoogle.goto(origem);
+  const [popupGoogle] = await Promise.all([
+    visitanteGoogle.waitForEvent("popup"),
+    visitanteGoogle.getByRole("button", { name: "Entrar com Google", exact: true }).click(),
+  ]);
+  await popupGoogle.locator("#add-account-button").click();
+  await popupGoogle.locator("#email-input").fill("google-navegador@example.test");
+  await popupGoogle.locator("#display-name-input").fill("Visitante Google simulado");
+  await popupGoogle.getByRole("button", { name: /Sign in/i }).click();
+  await expect(visitanteGoogle.getByRole("heading", { name: "Selecione o prédio" })).toBeVisible();
+  await visitanteGoogle.getByRole("link", { name: /Mecatrônica/ }).click();
+  await visitanteGoogle.getByRole("link", { name: /Mecânica/ }).click();
+  await visitanteGoogle.getByRole("button", { name: "Votar neste projeto", exact: true }).click();
+  await visitanteGoogle.getByRole("button", { name: "Confirmar voto", exact: true }).click();
+  await expect(visitanteGoogle.getByText(/Voto registrado com sucesso/)).toBeVisible();
+  const votosGoogle = await db("votos/amostratec", undefined, "GET");
+  assert.equal(Object.keys(votosGoogle).length, 2);
+  await expect(pagina.locator(".indicadores strong")).toHaveText(["2", "2", "2"]);
   assert.deepEqual(proibidas, []);
   assert.deepEqual(erros, []);
   console.log(
-    "Navegador Edge: login, dashboard vazio, 2 QR Codes, cadastro/foto 1200x675, edição, voto, recuperação, ranking, CSV e larguras 320–1280 px aprovados. Visitante: zero WebSockets e zero chamadas Functions/Storage.",
+    "Navegador Edge: login, Google simulado por popup e perfil novo, dashboard vazio, 2 QR Codes, cadastro/foto 1200x675, edição, voto persistido, recarregamento, ranking, CSV e larguras 320–1280 px aprovados. Visitante: zero WebSockets e zero chamadas Functions/Storage.",
   );
 } catch (erro) {
   await pagina

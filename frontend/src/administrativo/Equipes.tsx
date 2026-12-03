@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { salvarFotografia } from "../servicos/imagens";
-import { Plus } from "lucide-react";
+import { ImagePlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMostra } from "../organizacao/Mostra";
 import { Aviso, FotoProjeto, Modal } from "../componentes/Interface";
 import { executar, mensagem } from "../servicos/dados";
@@ -18,6 +18,7 @@ export default function Equipes() {
   const [preview, definirPreview] = useState("");
   const [aviso, definirAviso] = useState("");
   const [ocupado, definirOcupado] = useState(false);
+  const [processandoFoto, definirProcessandoFoto] = useState(false);
   const [predioFormulario, definirPredioFormulario] = useState("");
   const [cursoFormulario, definirCursoFormulario] = useState("");
   const [turnoFormulario, definirTurnoFormulario] = useState("");
@@ -54,7 +55,9 @@ export default function Equipes() {
       const id = edicao?.id || crypto.randomUUID();
       let fotoUrl = edicao?.fotoUrl || "";
       if (foto) {
-        fotoUrl = await salvarFotografia(id, foto);
+        definirProcessandoFoto(true);
+        try { fotoUrl = await salvarFotografia(id, foto); }
+        finally { definirProcessandoFoto(false); }
       }
       await executar("administrar", {
         operacao: "salvarEquipe",
@@ -172,6 +175,11 @@ export default function Equipes() {
           ))}
         </select>
       </div>
+      {mostra.equipesCarregando && (
+        <div className="skeleton" role="status">
+          Carregando equipes…
+        </div>
+      )}
       <div className="equipes-admin">
         {filtradas.map((e) => {
           const categoria = mostra.categorias.find(
@@ -198,7 +206,7 @@ export default function Equipes() {
                 </span>
                 <div className="acoes-equipe">
                   <button className="secundario" onClick={() => editar(e)}>
-                    Editar
+                    <Pencil size={16} /> Editar
                   </button>
                   <button
                     className="destrutivo"
@@ -208,7 +216,7 @@ export default function Equipes() {
                       definirRemocao(e);
                     }}
                   >
-                    Remover
+                    <Trash2 size={16} /> Remover
                   </button>
                 </div>
               </div>
@@ -216,7 +224,7 @@ export default function Equipes() {
           );
         })}
       </div>
-      {!filtradas.length && (
+      {!mostra.equipesCarregando && !filtradas.length && (
         <p className="vazio">
           {mostra.equipes.length
             ? "Nenhuma equipe corresponde aos filtros."
@@ -248,7 +256,7 @@ export default function Equipes() {
                 defaultValue={edicao.descricao}
               />
             </label>
-            <label>
+            <div className="campos-equipe"><label>
               Prédio
               <select
                 value={predioFormulario}
@@ -312,20 +320,31 @@ export default function Equipes() {
                   ))}
               </select>
             </label>
+            </div>
             {!categoriasValidas.length && (
               <Aviso>
-                Associe os cursos e turnos ao prédio na seção Cursos.
+                Associe os cursos e turnos ao prédio na seção Organização.
               </Aviso>
             )}
-            <label>
-              Fotografia
+            <label className="upload-foto">
+              <span><ImagePlus size={24} /> {foto || edicao.fotoUrl ? "Substituir fotografia" : "Adicionar fotografia"}</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                onChange={(e) => definirFoto(e.target.files?.[0] || null)}
+                onChange={(e) => {
+                  const arquivo = e.target.files?.[0];
+                  if (arquivo && (!['image/jpeg', 'image/png', 'image/webp'].includes(arquivo.type) || arquivo.size > 5 * 1024 * 1024)) {
+                    definirAviso("Selecione JPG, PNG ou WebP de até 5 MB.");
+                    e.target.value = "";
+                    return;
+                  }
+                  definirAviso("");
+                  definirFoto(arquivo || null);
+                }}
               />
               <small>JPG, PNG ou WebP. Até 5 MB.</small>
             </label>
+            {processandoFoto && <Aviso>Comprimindo e salvando fotografia…</Aviso>}
             {(preview || edicao.fotoUrl) && (
               <FotoProjeto
                 url={preview || edicao.fotoUrl}

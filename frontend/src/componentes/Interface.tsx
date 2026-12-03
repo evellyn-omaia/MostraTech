@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { consultar } from "../servicos/rest";
 import { X, ImageOff } from "lucide-react";
+const logoLocalDisponivel = Object.keys(import.meta.glob("/public/marca/senai-oficial.svg")).length > 0;
 
 export function Aviso({
   children,
@@ -23,18 +24,14 @@ export function Marca({ login = false }: { login?: boolean }) {
   const [logoIndisponivel, definirLogoIndisponivel] = useState(false);
   return (
     <div className={login ? "marca marca-login" : "marca"}>
-      {login && !logoIndisponivel ? (
+      {logoLocalDisponivel && !logoIndisponivel ? (
         <img
-          src={
-            import.meta.env.VITE_SENAI_LOGO_URL || "/marca/senai-oficial.svg"
-          }
+          src="/marca/senai-oficial.svg"
           alt="SENAI"
           onError={() => definirLogoIndisponivel(true)}
         />
-      ) : (
-        <span className="nome-senai">SENAI</span>
-      )}
-      <span>{login ? "AmostraTec" : " | AmostraTec"}</span>
+      ) : null}
+      <span className="nome-aplicacao">AmostraTec</span>
     </div>
   );
 }
@@ -50,6 +47,7 @@ export function FotoProjeto({
   const [falhou, definirFalhou] = useState(false);
   const [fonte, definirFonte] = useState("");
   const [carregando, definirCarregando] = useState(false);
+  const [ampliada, definirAmpliada] = useState(false);
   const elemento = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let vigente = true;
@@ -98,18 +96,19 @@ export function FotoProjeto({
   return (
     <div className="foto-projeto" ref={elemento} aria-busy={carregando}>
       {fonte && !falhou ? (
-        <img
+        <button type="button" className="ampliar-foto" aria-label={`Ampliar fotografia de ${nome}`} onClick={() => definirAmpliada(true)}><img
           src={fonte}
           alt={nome}
           loading="lazy"
           decoding="async"
           onError={() => definirFalhou(true)}
-        />
+        /></button>
       ) : (
         <span>
           <ImageOff size={28} /> {carregando ? "Carregando fotografia…" : "Foto indisponível"}
         </span>
       )}
+      {ampliada && fonte && <Modal titulo={nome} fechar={() => definirAmpliada(false)}><img className="foto-ampliada" src={fonte} alt={nome} /></Modal>}
     </div>
   );
 }
@@ -125,6 +124,7 @@ export function Modal({
   ocupado?: boolean;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
+  const tituloId = useId();
   useEffect(() => {
     const anterior = document.activeElement as HTMLElement | null;
     dialogo.current?.showModal();
@@ -139,14 +139,14 @@ export function Modal({
     <dialog
       ref={dialogo}
       className="modal"
-      aria-labelledby="titulo-modal"
+      aria-labelledby={tituloId}
       onCancel={(e) => {
         e.preventDefault();
         if (!ocupado) fechar();
       }}
     >
       <div className="titulo-modal">
-        <h2 id="titulo-modal">{titulo}</h2>
+        <h2 id={tituloId}>{titulo}</h2>
         <button
           className="icone"
           disabled={ocupado}

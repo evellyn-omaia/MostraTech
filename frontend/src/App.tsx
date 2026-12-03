@@ -7,9 +7,10 @@ import Login from "./autenticacao/Login";
 import { Aviso, Marca } from "./componentes/Interface";
 import { ProvedorMostra, useMostra } from "./organizacao/Mostra";
 import { autenticacao, firebaseConfigurado } from "./configuracoes/firebase";
-import FluxoVotacao from "./votacao/FluxoVotacao";
+const FluxoVotacao = lazy(() => import("./votacao/FluxoVotacao"));
 import "./App.css";
-const Administracao = lazy(() => import("./administrativo/Administracao"));
+const carregarAdministracao = () => import("./administrativo/Administracao");
+const Administracao = lazy(carregarAdministracao);
 function ConteudoMostra() {
   const { usuario } = useSessao();
   const { erro, carregando } = useMostra();
@@ -42,7 +43,9 @@ function ConteudoMostra() {
           </button>
         </Aviso>
       )}
-      {carregando && <Aviso>Carregando dados…</Aviso>}
+      {carregando && usuario?.perfil !== "administrador" && (
+        <Aviso>Carregando dados…</Aviso>
+      )}
       <Suspense fallback={<Aviso>Carregando painel…</Aviso>}>
         {usuario?.perfil === "administrador" ? (
           <Administracao />
@@ -115,7 +118,7 @@ function RotasAutenticadas() {
       </main>
     );
   return (
-    <ProvedorMostra>
+    <ProvedorMostra key={conta.uid}>
       <ConteudoMostra />
     </ProvedorMostra>
   );
