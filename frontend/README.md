@@ -1,3 +1,3 @@
-﻿# Frontend AmostraTec
+# Frontend AmostraTec
 
-Consulte o [README da raiz](../README.md) para execução, variáveis, testes e publicação na Vercel. Execute os comandos a partir da raiz do repositório. O `.env.local` não deve ser versionado.
+Consulte o [README da raiz](../README.md) para execução no PowerShell, variáveis, testes e publicação estática no Firebase Hosting Spark. Execute os comandos a partir da raiz. Preserve `.env.local`, que permanece ignorado pelo Git. O frontend não usa Functions nem Storage.

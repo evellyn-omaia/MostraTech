@@ -1,73 +1,113 @@
-﻿# AmostraTec — votação SENAI
+# AmostraTec — Firebase Spark
 
-Aplicação da Mostra Técnica: **Login → Prédio → Turno e curso → Equipes**. Administração: **Dashboard → Equipes → Cursos**. Interface compacta azul e branca baseada no modelo fornecido, com cabeçalhos curtos, accordion vertical e fotografias grandes.
+Sistema de votação da Mostra Técnica do SENAI. React/TypeScript/Vite, Firebase Authentication, Realtime Database e Firebase Hosting estático. Custo obrigatório: **R$ 0,00**, dentro das cotas Spark, sem cartão, faturamento, Functions, Storage ou Vercel.
 
-Não existe cadastro, seleção ou gerenciamento de eventos na interface. O dashboard abre com zero equipes e zero votos. A identidade interna dos votos é resolvida automaticamente e preserva uma edição legada existente.
+Veja o [relatório da refatoração](documentacao/entrega.md) para arquitetura, segurança, limites, imagens, resultados dos testes e pendências de produção.
 
-## Executar localmente
+## Executar no Windows PowerShell
 
-Na raiz do repositório:
-
-```powershell
-npm ci --prefix frontend
-npm ci --prefix functions
-npm run dev --prefix frontend
-```
-
-O `.env.local` existente foi preservado. Para outra máquina, copie `frontend/.env.example` para `frontend/.env.local` e preencha as variáveis. Nunca envie esse arquivo ao GitHub.
-
-Use a conta administrativa já existente. Não é necessário criar outro administrador nem outro projeto Firebase. O registro autorizado em `usuarios/{uid}` continua sendo a fonte do perfil. Público e professores usam a mesma interface de votação.
-
-Na seção **Cursos**, associe os cursos e turnos aos prédios. A categoria é resolvida automaticamente, reaproveitando os registros anteriores. Na seção **Equipes**, cadastre os projetos. O controle de abertura fica recolhido dentro de Cursos e não bloqueia o dashboard nem os cadastros.
-
-## Verificações
+Execute na raiz deste repositório, na branch `develop`:
 
 ```powershell
-npm test --prefix frontend
-npm run build --prefix frontend
-npm run build --prefix functions
-npm test --prefix functions
-npm run lint --prefix frontend
-npm audit --prefix frontend
-npm audit --prefix functions
+git status
+git branch --show-current
+npm.cmd ci --prefix frontend
+npm.cmd run dev --prefix frontend
 ```
 
-Testes de interface usam JSDOM: não substituem inspeção visual e medições de layout em navegador. Testes unitários de servidor usam banco simulado: não representam carga real do Firebase.
-
-## Vercel
-
-Importe este repositório e mantenha **Root Directory na raiz do repositório**. O `vercel.json` define instalação, build, saída `frontend/dist` e fallback SPA. A raiz precisa incluir também `functions/src/contratos/mostra.ts`, contrato compartilhado sem dependências de servidor.
-
-Configure na Vercel as variáveis de `frontend/.env.example`, inclusive:
-
-- `VITE_PUBLIC_APP_URL`: endereço HTTPS público da aplicação, usado nos dois QR Codes. URLs localhost não são aceitas.
-- `VITE_FIREBASE_FUNCTIONS_REGION`: região das funções existentes; padrão `us-central1`.
-- `VITE_SENAI_LOGO_URL`: arquivo oficial autorizado, opcional. Alternativamente disponibilize `frontend/public/marca/senai-oficial.svg`. Enquanto ausente, aparece apenas a referência textual SENAI; não foi criada uma logo substituta.
-- `VITE_USE_EMULATORS=false` em publicação. A conexão com emuladores só é habilitada em desenvolvimento.
-
-Autorize o domínio da Vercel no Firebase Authentication. A Vercel publica somente o frontend; funções e regras são publicadas separadamente.
-
-## Backend Firebase existente
-
-Após testes e seleção explícita do projeto existente:
+Abra o endereço que o Vite informar. **Preserve `frontend/.env.local` existente.** Não copie `.env.example` sobre ele. O CLI já instalado não precisa ser reinstalado. Se `firebase.cmd` não estiver no PATH desta sessão:
 
 ```powershell
-firebase deploy --only database,storage,functions --project SEU_PROJETO_EXISTENTE
+$env:Path = "$env:APPDATA\npm;$env:Path"
+firebase.cmd --version
 ```
 
-Nenhum deploy Firebase, importação de dados de produção, alteração de plano ou contratação foi realizado nesta revisão. Functions/Storage dependem da disponibilidade desses serviços no projeto. A função `autorizarUpload` verifica o administrador existente no Realtime Database e sincroniza suas claims para o envio de imagens; não cria uma nova conta.
+Configurações públicas utilizadas (exemplo em `frontend/.env.example`): `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`. QR Codes usam `VITE_PUBLIC_APP_URL=https://mostratec-d6243.web.app`; logo oficial opcional em `VITE_SENAI_LOGO_URL`. `VITE_USE_EMULATORS=false` para o ambiente existente. Variáveis antigas de Functions/Storage podem permanecer no `.env.local`, mas não são lidas. Não há segredo administrativo em variável `VITE_`.
 
-Se já houver votos anteriores à revisão, use **Dashboard → Conferir resultados → Conferir votos registrados** uma vez para preencher os resumos novos. Os votos originais e os rankings anteriores permanecem intactos.
+## Configurar o Console sem contratar serviços
 
-## Emuladores e carga
+1. No projeto **mostratec-d6243**, confirme o plano **Spark**, sem vincular faturamento. Não crie outro projeto ou administrador.
+2. Authentication → Sign-in method: mantenha e-mail/senha. Para o botão Google, habilite Google e escolha o e-mail de suporte institucional. Não habilite SMS. Em Settings → Authorized domains, confira `mostratec-d6243.web.app`, `mostratec-d6243.firebaseapp.com` e `localhost` para desenvolvimento.
+3. Confirme o perfil administrativo **já existente** em `usuarios/{uid}`: `ativo: true`, `perfil: administrador`. Não substitua o nó `usuarios` nem importe o exemplo de administrador sobre ele. Professores são autorizados por operador no Console, nunca pelo autocadastro.
+4. Faça backup e prepare a compatibilidade descrita abaixo antes de publicar as regras. Os nós existentes de usuários, prédios, cursos, turnos, categorias, equipes, votos e configurações são preservados.
+5. Hosting: use o Hosting tradicional de arquivos estáticos. Não use App Hosting. O `firebase.json` já aponta para `frontend/dist` e possui fallback SPA.
 
-Requer Java compatível e Firebase CLI. Use exclusivamente o projeto demonstrativo abaixo, separado de produção:
+## Backup e compatibilidade com registros legados
+
+Nenhuma migração ou publicação de produção é executada pelos scripts. O preparador **somente lê um backup local e escreve um patch aditivo**, sem SDK, rede ou credencial. Duplicidade de curso/turno, múltiplas edições ambíguas, índice conflitante ou histórico inconsistente interrompem o preparo.
 
 ```powershell
-firebase emulators:exec --project demo-amostratec-test --only auth,database,functions,storage "npm test --prefix functions"
-firebase emulators:exec --project demo-amostratec-test --only auth,database,functions "node testes/carga.mjs 100"
+New-Item -ItemType Directory -Force backups
+firebase.cmd database:get / --project mostratec-d6243 --output backups/antes-spark.json
+node scripts/preparar-migracao.mjs backups/antes-spark.json backups/patch-spark.json
+Get-Content backups/patch-spark.json
 ```
 
-O script aceita `100`, `500` ou `1000` contas distintas e registra sucesso, votos persistidos e latência. Ele redefine somente o namespace dedicado dos emuladores. Nunca use esses dados sobre produção. A suíte integrada é explicitamente ignorada quando o Emulator Suite não está ativo.
+`backups/` é ignorado pelo Git. Guarde outra cópia protegida. O patch acrescenta somente `configuracoes/mostra/edicaoId`, índices faltantes em `configuracoes/{edicao}/categoriasPorCursoTurno/{curso}_{turno}` e, se necessário, uma configuração de votação legada **pausada**, sem confirmar regras. Não muda IDs e não toca votos ou usuários. Um índice por curso/turno impede abrir categorias duplicadas como oportunidades extras de voto.
 
-[Relatório completo da revisão, arquivos e limitações](documentacao/entrega.md).
+Antes da aplicação em produção, teste sobre uma cópia no emulador e revise os resultados. Para testar uma cópia de dados reais, siga as políticas institucionais de proteção desses dados; os testes automáticos usam somente dados sintéticos. Em um terminal separado, inicie os emuladores com JDK 21 disponível nesta sessão:
+
+```powershell
+firebase.cmd emulators:start --only auth,database --project demo-amostratec-test
+```
+
+Em outro terminal, com os emuladores já ativos:
+
+```powershell
+$env:FIREBASE_DATABASE_EMULATOR_HOST = '127.0.0.1:9000'
+firebase.cmd database:set / backups/antes-spark.json --project demo-amostratec-test
+firebase.cmd database:update / backups/patch-spark.json --project demo-amostratec-test
+firebase.cmd database:get /configuracoes --project demo-amostratec-test
+Remove-Item Env:FIREBASE_DATABASE_EMULATOR_HOST
+```
+
+Não reutilize essa base com dados reais nos testes automáticos, que substituem apenas o namespace demo por fixtures sintéticas. **A aplicação do patch em produção é uma etapa separada, após revisão e autorização operacional**, com a votação pausada e backup disponível:
+
+```powershell
+# Somente quando a migração revisada estiver autorizada:
+firebase.cmd database:update / backups/patch-spark.json --project mostratec-d6243
+```
+
+Não use `database:set /` em produção. Para desfazer somente os acréscimos da migração, compare o backup com o patch e remova apenas caminhos que não existiam; restaure os valores anteriores apenas nos caminhos realmente alterados. Não restaure a raiz sobre votos novos. Em caso de inconsistência legada, mantenha a votação pausada e faça revisão humana; o script não escolhe quais votos excluir ou mover.
+
+## Testar em ambiente isolado
+
+Pré-requisito adicional dos emuladores: JDK 21. A execução desta refatoração utilizou o ZIP oficial do Microsoft OpenJDK extraído temporariamente, sem alterar a instalação de Java do Windows. Configure `$env:JAVA_HOME` e anteponha `"$env:JAVA_HOME\bin;"` ao PATH da sessão, se necessário.
+
+```powershell
+npm.cmd test --prefix frontend
+node --test testes/migracao.test.mjs
+firebase.cmd emulators:exec --only auth,database --project demo-amostratec-test 'node --test testes/emuladores.test.mjs'
+firebase.cmd emulators:exec --only auth,database --project demo-amostratec-test 'node testes/navegador.mjs'
+npm.cmd run build --prefix frontend
+npm.cmd run lint --prefix frontend
+npm.cmd audit --prefix frontend
+```
+
+O teste de navegador usa Microsoft Edge instalado, inicia Vite isolado na porta 5179 e injeta configurações **demo** no processo. Não altera `.env.local` nem encerra o servidor de desenvolvimento do usuário. Evidências locais ficam em `test-results/`, ignorado no Git. A suíte de regras exige emuladores para executar; um resultado SKIP fora deles não é homologação.
+
+## Publicar gratuitamente — etapa futura autorizada
+
+Após backup, compatibilidade e homologação, mantenha `VITE_USE_EMULATORS=false`. Ajuste **somente se necessário** `VITE_PUBLIC_APP_URL` no arquivo de ambiente existente, sem substituir as outras configurações. A aplicação possui fallback para o domínio acima.
+
+```powershell
+npm.cmd run build --prefix frontend
+firebase.cmd deploy --only database,hosting --project mostratec-d6243
+```
+
+Esse comando publica `database.rules.json` e `frontend/dist`. Não publica Functions nem Storage. Não foi executado nesta refatoração. Confirme a URL mostrada pelo CLI antes de distribuir QR Codes: o domínio esperado é `https://mostratec-d6243.web.app`, ainda dependente dessa publicação. Se a compatibilidade do banco não estiver pronta, não abra a votação.
+
+## Conferir as funcionalidades
+
+1. Entre com a conta administrativa existente. Dashboard deve abrir com zero equipes/votos, sem cadastro de evento.
+2. Cursos → associe curso/turno ao prédio antes do primeiro voto. Os dois prédios do arquivo inicial são `mecatronica` e `automotiva`; confira os IDs no banco real antes de imprimir os códigos.
+3. Equipes → Adicionar equipe: nome, descrição, prédio, curso, turno e fotografia JPG/PNG/WebP de até 5 MB. A imagem é redimensionada proporcionalmente a até 1200 px no maior lado, comprimida para até 200 KiB binários e armazenada separadamente. Formulário preserva pré-visualização e foto grande nos cards.
+4. Edite nome, descrição e foto. Arquivamento é permitido antes do primeiro voto, com votação fechada. Depois do primeiro voto, o banco bloqueia alterações estruturais e arquivamento em toda a edição, mesmo após pausar. Nunca há exclusão definitiva pela aplicação.
+5. Cursos → controle de votação: configure início/fim, confirme as regras organizacionais e abra a votação. Não trate a contagem simples como ponderação definitiva de professores.
+6. Use outra conta pública com e-mail confirmado ou professor autorizado. Acesse `/?predio=mecatronica`; escolha turno/curso, abra os projetos, confirme o voto. Recarregue: o progresso vem do banco. Nova tentativa na mesma categoria não pode substituir o voto. Se o estado de abertura mudar enquanto um visitante está na página, recarregue para consultar a nova configuração.
+7. Dashboard: confira pessoas distintas, votos, perfis separados, categoria, empate e percentuais; o filtro de prédio não altera a classificação oficial. Exportar resultados usa os mesmos votos do painel, sem UIDs ou e-mails.
+8. Cursos → dois QR Codes gerados localmente pela biblioteca `qrcode`, com download PNG. Confirme seus destinos após o deploy: `https://mostratec-d6243.web.app/?predio=mecatronica` e `https://mostratec-d6243.web.app/?predio=automotiva`. O contexto sobrevive ao login.
+
+## Operação com orçamento zero
+
+Não vincule Cloud Billing. Ao atingir cotas, aguarde o restabelecimento ou reduza o consumo; não faça upgrade automático. REST reduz conexões persistentes, mas não remove cotas, tráfego, limites de requisições ou risco de indisponibilidade. Monitore Usage no Console durante ensaio e mostra. Não existe comprovação de capacidade para centenas de visitantes simultâneos. Consulte as estimativas e restrições do relatório antes de divulgar o sistema.
