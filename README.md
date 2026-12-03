@@ -22,7 +22,7 @@ $env:Path = "$env:APPDATA\npm;$env:Path"
 firebase.cmd --version
 ```
 
-Configurações públicas utilizadas (exemplo em `frontend/.env.example`): `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`. QR Codes usam `VITE_PUBLIC_APP_URL=https://mostratec-d6243.web.app`; logo oficial opcional em `VITE_SENAI_LOGO_URL`. `VITE_USE_EMULATORS=false` para o ambiente existente. Variáveis antigas de Functions/Storage podem permanecer no `.env.local`, mas não são lidas. Não há segredo administrativo em variável `VITE_`.
+Configurações públicas utilizadas (exemplo em `frontend/.env.example`): `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`. QR Codes usam `VITE_PUBLIC_APP_URL=https://mostratec-d6243.web.app`; logo oficial local em `frontend/public/marca/senai-oficial.svg` (arquivo autorizado ainda pendente). `VITE_USE_EMULATORS=false` para o ambiente existente. Variáveis antigas de Functions/Storage podem permanecer no `.env.local`, mas não são lidas. Não há segredo administrativo em variável `VITE_`.
 
 ## Configurar o Console sem contratar serviços
 
@@ -100,13 +100,13 @@ Esse comando publica `database.rules.json` e `frontend/dist`. Não publica Funct
 ## Conferir as funcionalidades
 
 1. Entre com a conta administrativa existente. Dashboard deve abrir com zero equipes/votos, sem cadastro de evento.
-2. Cursos → associe curso/turno ao prédio antes do primeiro voto. Os dois prédios do arquivo inicial são `mecatronica` e `automotiva`; confira os IDs no banco real antes de imprimir os códigos.
+2. Organização → associe curso/turno ao prédio antes do primeiro voto. Os dois prédios do arquivo inicial são `mecatronica` e `automotiva`; confira os IDs no banco real antes de imprimir os códigos.
 3. Equipes → Adicionar equipe: nome, descrição, prédio, curso, turno e fotografia JPG/PNG/WebP de até 5 MB. A imagem é redimensionada proporcionalmente a até 1200 px no maior lado, comprimida para até 200 KiB binários e armazenada separadamente. Formulário preserva pré-visualização e foto grande nos cards.
 4. Edite nome, descrição e foto. Arquivamento é permitido antes do primeiro voto, com votação fechada. Depois do primeiro voto, o banco bloqueia alterações estruturais e arquivamento em toda a edição, mesmo após pausar. Nunca há exclusão definitiva pela aplicação.
-5. Cursos → controle de votação: configure início/fim, confirme as regras organizacionais e abra a votação. Não trate a contagem simples como ponderação definitiva de professores.
+5. Dashboard → Controle da votação: configure início/fim, confirme as regras organizacionais e abra a votação. Não trate a contagem simples como ponderação definitiva de professores.
 6. Use outra conta pública com e-mail confirmado ou professor autorizado. Acesse `/?predio=mecatronica`; escolha turno/curso, abra os projetos, confirme o voto. Recarregue: o progresso vem do banco. Nova tentativa na mesma categoria não pode substituir o voto. Se o estado de abertura mudar enquanto um visitante está na página, recarregue para consultar a nova configuração.
 7. Dashboard: confira pessoas distintas, votos, perfis separados, categoria, empate e percentuais; o filtro de prédio não altera a classificação oficial. Exportar resultados usa os mesmos votos do painel, sem UIDs ou e-mails.
-8. Cursos → dois QR Codes gerados localmente pela biblioteca `qrcode`, com download PNG. Confirme seus destinos após o deploy: `https://mostratec-d6243.web.app/?predio=mecatronica` e `https://mostratec-d6243.web.app/?predio=automotiva`. O contexto sobrevive ao login.
+8. Organização → dois QR Codes gerados localmente pela biblioteca `qrcode`, com download PNG. Confirme seus destinos após o deploy: `https://mostratec-d6243.web.app/?predio=mecatronica` e `https://mostratec-d6243.web.app/?predio=automotiva`. O contexto sobrevive ao login.
 
 ## Operação com orçamento zero
 

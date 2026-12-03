@@ -193,3 +193,7 @@ Arquivos centrais: `database.rules.json`, `firebase.json`, `.gitignore`, `fronte
 - `docs: documenta infraestrutura Spark e operacao sem custos` — relatório, fontes, custos, limitações e sequência PowerShell; hash final informado na entrega após o commit.
 
 A publicação solicitada é o push de código para `origin/develop`. Deploy Firebase e migração do banco real permanecem etapas futuras, conforme a restrição expressa do pedido. O hash remoto é conferido após o push e informado na conversa, sem antecipar sucesso neste arquivo.
+
+## Continuação — interface e votação (03/12/2026)
+
+Consulte [Refinamento da interface e diagnóstico da votação](refinamento-interface-votacao.md) para o período vencido observado em produção, regras publicadas comparadas, Google simulado, capturas, testes e medidas finais. Este relatório anterior permanece como registro da refatoração Spark; o relatório de refinamento descreve a entrega atual e suas pendências.
