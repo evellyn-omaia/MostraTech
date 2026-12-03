@@ -1,0 +1,387 @@
+﻿import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { useMostra } from "../organizacao/Mostra";
+import { useSessao } from "../autenticacao/Sessao";
+import { executar, useRegistro } from "../servicos/dados";
+import FluxoVotacao from "../votacao/FluxoVotacao";
+import Dashboard from "../administrativo/Dashboard";
+import Administracao from "../administrativo/Administracao";
+import Login from "../autenticacao/Login";
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { enderecoPublico } from "../administrativo/Cursos";
+vi.mock("../organizacao/Mostra", () => ({ useMostra: vi.fn() }));
+vi.mock("../autenticacao/Sessao", () => ({ useSessao: vi.fn() }));
+vi.mock("../configuracoes/firebase", () => ({
+  autenticacao: {},
+  armazenamento: {},
+  firebaseConfigurado: true,
+}));
+vi.mock("../servicos/dados", () => ({
+  executar: vi.fn(),
+  useRegistro: vi.fn(),
+  mensagem: () => "Não foi possível concluir.",
+}));
+vi.mock("firebase/auth", () => ({
+  signInWithEmailAndPassword: vi.fn(),
+  sendPasswordResetEmail: vi.fn(),
+}));
+const mostraVazia = () => ({
+  edicaoId: "amostratec",
+  predios: [
+    { id: "mecatronica", nome: "Mecatrônica", ativo: true },
+    { id: "automotiva", nome: "Automotiva", ativo: true },
+  ],
+  cursos: [{ id: "mecanica", nome: "Mecânica", ativo: true }],
+  turnos: [
+    { id: "tarde", nome: "Tarde", ativo: true, descricao: "" },
+    { id: "noite", nome: "Noite", ativo: true, descricao: "" },
+  ],
+  categorias: [],
+  equipes: [],
+  configuracao: {},
+  votacao: {
+    situacao: "planejamento" as const,
+    inicioVotacao: 0,
+    fimVotacao: 0,
+    regrasConfirmadas: false,
+  },
+  carregando: false,
+  erro: "",
+});
+function mostraComProjetos() {
+  const vazia = mostraVazia();
+  return {
+    ...vazia,
+    categorias: [
+      {
+        id: "tarde",
+        eventoId: "amostratec",
+        cursoId: "mecanica",
+        turnoId: "tarde",
+        ativa: true,
+        obrigatoria: false,
+      },
+      {
+        id: "noite",
+        eventoId: "amostratec",
+        cursoId: "mecanica",
+        turnoId: "noite",
+        ativa: true,
+        obrigatoria: false,
+      },
+    ],
+    equipes: [
+      {
+        id: "alfa",
+        eventoId: "amostratec",
+        categoriaId: "tarde",
+        predioId: "mecatronica",
+        ativa: true,
+        nomeProjeto: "SmartFlow",
+        descricao: "Sistema automatizado para processos industriais.",
+        fotoUrl: "https://example.com/projeto.jpg",
+        criadoEm: 0,
+        atualizadoEm: 0,
+      },
+      {
+        id: "beta",
+        eventoId: "amostratec",
+        categoriaId: "tarde",
+        predioId: "mecatronica",
+        ativa: true,
+        nomeProjeto: "Segundo projeto",
+        descricao: "Descrição visível na lista.",
+        fotoUrl: "",
+        criadoEm: 0,
+        atualizadoEm: 0,
+      },
+      {
+        id: "gama",
+        eventoId: "amostratec",
+        categoriaId: "noite",
+        predioId: "mecatronica",
+        ativa: true,
+        nomeProjeto: "Projeto da noite",
+        descricao: "Projeto noturno",
+        fotoUrl: "",
+        criadoEm: 0,
+        atualizadoEm: 0,
+      },
+    ],
+    configuracao: {
+      associacoes: { mecatronica: { tarde: true, noite: true } },
+    },
+    votacao: {
+      situacao: "aberto" as const,
+      inicioVotacao: Date.now() - 1000,
+      fimVotacao: Date.now() + 60000,
+      regrasConfirmadas: true,
+    },
+  };
+}
+function mostrar(ui: React.ReactNode, rota = "/") {
+  return render(<MemoryRouter initialEntries={[rota]}>{ui}</MemoryRouter>);
+}
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(useMostra).mockReturnValue(mostraVazia());
+  vi.mocked(useSessao).mockReturnValue({
+    conta: { uid: "visitante" } as ReturnType<typeof useSessao>["conta"],
+    usuario: null,
+    carregando: false,
+    erro: "",
+  });
+  vi.mocked(useRegistro).mockReturnValue({
+    dados: null,
+    erro: "",
+    carregando: false,
+  });
+  vi.mocked(executar).mockResolvedValue(
+    {} as Awaited<ReturnType<typeof executar>>,
+  );
+});
+afterEach(cleanup);
+describe("Modelo compacto e fluxo público", () => {
+  it("login sem banners promocionais, com identificação e campos acessíveis", () => {
+    mostrar(<Login />);
+    expect(screen.getByRole("heading", { name: "Entrar" })).toBeTruthy();
+    expect(screen.getByLabelText("E-mail")).toBeTruthy();
+    expect(screen.getByLabelText("Senha")).toBeTruthy();
+    expect(screen.queryByText(/Grandes ideias/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Entrar" })).toBeTruthy();
+  });
+  it("login inválido apresenta erro e permite nova tentativa", async () => {
+    vi.mocked(signInWithEmailAndPassword).mockRejectedValueOnce(
+      Error("inválido"),
+    );
+    mostrar(<Login />);
+    fireEvent.change(screen.getByLabelText("E-mail"), {
+      target: { value: "teste@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Senha"), {
+      target: { value: "senha123" },
+    });
+    fireEvent.submit(
+      screen.getByRole("button", { name: "Entrar" }).closest("form")!,
+    );
+    await waitFor(() =>
+      expect(screen.getByText("Não foi possível concluir.")).toBeTruthy(),
+    );
+    expect(signInWithEmailAndPassword).toHaveBeenCalledOnce();
+  });
+  it("oferece exatamente os dois prédios e navega ao clicar no card", () => {
+    mostrar(<FluxoVotacao />, "/predios");
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("link", { name: "Mecatrônica" }));
+    expect(
+      screen.getByRole("heading", { name: "Selecione o turno e o curso" }),
+    ).toBeTruthy();
+  });
+  it("QR preserva prédio e elimina seleção manual", () => {
+    mostrar(<FluxoVotacao />, "/?predio=automotiva");
+    expect(
+      screen.getByRole("heading", { name: "Selecione o turno e o curso" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Automotiva")).toBeTruthy();
+  });
+  it("somente um turno fica expandido e cursos correspondem às associações", () => {
+    vi.mocked(useMostra).mockReturnValue(mostraComProjetos());
+    mostrar(<FluxoVotacao />, "/categorias?predio=mecatronica");
+    const tarde = screen.getByRole("button", { name: "Tarde" }),
+      noite = screen.getByRole("button", { name: "Noite" });
+    expect(tarde.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(noite);
+    expect(tarde.getAttribute("aria-expanded")).toBe("false");
+    expect(noite.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getAllByRole("link", { name: "Mecânica" })).toHaveLength(1);
+  });
+  it("lista projetos com descrição, sem ranking, integrantes ou páginas extras", () => {
+    vi.mocked(useMostra).mockReturnValue(mostraComProjetos());
+    mostrar(<FluxoVotacao />, "/equipes?predio=mecatronica&categoria=tarde");
+    expect(screen.getByText("SmartFlow")).toBeTruthy();
+    expect(screen.getByText("Descrição visível na lista.")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Votar" })).toHaveLength(2);
+    expect(screen.queryByText(/integrantes|Ranking/)).toBeNull();
+    expect(
+      screen.getByRole("img", { name: "SmartFlow" }).getAttribute("loading"),
+    ).toBe("lazy");
+  });
+  it("categoria concluída não permite novo voto", () => {
+    vi.mocked(useMostra).mockReturnValue(mostraComProjetos());
+    vi.mocked(useRegistro).mockReturnValue({
+      dados: { tarde: { equipeId: "alfa" } },
+      erro: "",
+      carregando: false,
+    });
+    mostrar(<FluxoVotacao />, "/equipes?predio=mecatronica&categoria=tarde");
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Voto confirmado",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(screen.getByText("Você já votou nesta categoria.")).toBeTruthy();
+  });
+});
+describe("Administração sem cadastro de eventos", () => {
+  it("dashboard mostra três zeros e continua navegável com banco vazio", () => {
+    mostrar(<Dashboard />);
+    expect(screen.getByRole("heading", { name: "Dashboard" })).toBeTruthy();
+    expect(screen.getAllByText("0")).toHaveLength(3);
+    expect(screen.queryByText(/Nenhum evento/)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Exportar resultados" }),
+    ).toBeTruthy();
+  });
+  it("existem somente Dashboard, Equipes e Cursos na navegação principal", () => {
+    mostrar(<Administracao />, "/admin");
+    const navegacao = screen.getByRole("navigation", { name: "Administração" });
+    expect(navegacao.querySelectorAll("a")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("link", { name: "Equipes" }));
+    expect(screen.getByText("Nenhuma equipe cadastrada.")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Adicionar equipe" }),
+    ).toBeTruthy();
+  });
+  it("não altera classificação oficial quando filtra o prédio", () => {
+    const mostra = mostraComProjetos();
+    mostra.equipes[1].predioId = "automotiva";
+    vi.mocked(useMostra).mockReturnValue(mostra);
+    vi.mocked(useRegistro).mockReturnValue({
+      dados: {
+        0: {
+          pessoas: 3,
+          votos: 3,
+          pessoasPorPredio: { mecatronica: 1, automotiva: 2 },
+          equipes: {
+            alfa: {
+              publico: 1,
+              professor: 0,
+              categoriaId: "tarde",
+              predioId: "mecatronica",
+            },
+            beta: {
+              publico: 2,
+              professor: 0,
+              categoriaId: "tarde",
+              predioId: "automotiva",
+            },
+          },
+        },
+      },
+      erro: "",
+      carregando: false,
+    });
+    mostrar(<Dashboard />);
+    fireEvent.change(screen.getByLabelText("Filtrar por prédio"), {
+      target: { value: "mecatronica" },
+    });
+    expect(screen.getByText("2º SmartFlow")).toBeTruthy();
+    expect(screen.getByText("(33.3%)")).toBeTruthy();
+  });
+});
+it("QR usa apenas URL pública HTTPS e não gera endereço localhost", () => {
+  expect(enderecoPublico("http://localhost:5173", "mecatronica")).toBe("");
+  expect(enderecoPublico("https://127.0.0.1", "automotiva")).toBe("");
+  expect(
+    enderecoPublico("https://mostra.example.com/teste", "mecatronica"),
+  ).toBe("https://mostra.example.com/?predio=mecatronica");
+});
+it("QR não perde prédio enquanto a organização carrega", () => {
+  const mostra = mostraVazia();
+  vi.mocked(useMostra).mockReturnValue({
+    ...mostra,
+    predios: [],
+    carregando: true,
+  });
+  const tela = mostrar(<FluxoVotacao />, "/?predio=automotiva");
+  expect(screen.queryByRole("heading")).toBeNull();
+  vi.mocked(useMostra).mockReturnValue(mostra);
+  tela.rerender(
+    <MemoryRouter initialEntries={["/?predio=automotiva"]}>
+      <FluxoVotacao />
+    </MemoryRouter>,
+  );
+  expect(
+    screen.getByRole("heading", { name: "Selecione o turno e o curso" }),
+  ).toBeTruthy();
+  expect(screen.getByText("Automotiva")).toBeTruthy();
+});
+it("confirmação de voto aguarda resposta do servidor antes de mostrar sucesso", async () => {
+  vi.mocked(useMostra).mockReturnValue(mostraComProjetos());
+  let concluir: () => void = () => {};
+  vi.mocked(executar).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        concluir = () => resolve({} as Awaited<ReturnType<typeof executar>>);
+      }),
+  );
+  mostrar(<FluxoVotacao />, "/equipes?predio=mecatronica&categoria=tarde");
+  fireEvent.click(screen.getAllByRole("button", { name: "Votar" })[0]);
+  expect(screen.getByRole("dialog", { name: "Confirmar voto" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+  expect(
+    (screen.getByRole("button", { name: "Confirmando…" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  expect(screen.queryByText(/Voto registrado com sucesso/)).toBeNull();
+  concluir();
+  await waitFor(() =>
+    expect(screen.getByText(/Voto registrado com sucesso/)).toBeTruthy(),
+  );
+  expect(executar).toHaveBeenCalledWith("registrarVoto", {
+    categoriaId: "tarde",
+    equipeId: "alfa",
+  });
+});
+it("cancelar confirmação não envia voto", () => {
+  vi.mocked(useMostra).mockReturnValue(mostraComProjetos());
+  mostrar(<FluxoVotacao />, "/equipes?predio=mecatronica&categoria=tarde");
+  fireEvent.click(screen.getAllByRole("button", { name: "Votar" })[0]);
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  expect(executar).not.toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+it("cadastro usa curso e turno e resolve a categoria internamente", async () => {
+  vi.mocked(useMostra).mockReturnValue(mostraComProjetos());
+  mostrar(<Administracao />, "/admin/equipes");
+  fireEvent.click(screen.getByRole("button", { name: "Adicionar equipe" }));
+  fireEvent.change(screen.getByLabelText("Nome do projeto"), {
+    target: { value: "Novo projeto" },
+  });
+  fireEvent.change(screen.getByLabelText("Breve descrição"), {
+    target: { value: "Descrição do novo projeto" },
+  });
+  fireEvent.change(screen.getByLabelText("Curso"), {
+    target: { value: "mecanica" },
+  });
+  fireEvent.change(screen.getByLabelText("Turno"), {
+    target: { value: "tarde" },
+  });
+  expect(screen.queryByLabelText("Categoria")).toBeNull();
+  fireEvent.submit(
+    screen.getByRole("button", { name: "Salvar equipe" }).closest("form")!,
+  );
+  await waitFor(() =>
+    expect(executar).toHaveBeenCalledWith(
+      "administrar",
+      expect.objectContaining({
+        operacao: "salvarEquipe",
+        registro: expect.objectContaining({
+          categoriaId: "tarde",
+          predioId: "mecatronica",
+          nomeProjeto: "Novo projeto",
+          ativa: true,
+        }),
+      }),
+    ),
+  );
+});
