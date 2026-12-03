@@ -21,6 +21,7 @@ export function useRegistro<T>(caminho: string | null) {
         definirCarregando(false);
       },
       () => {
+        definirDados(null);
         definirErro(
           "Não foi possível carregar os dados. Verifique sua conexão e permissão.",
         );
@@ -38,9 +39,9 @@ export const valores = <T>(registro: Record<string, T> | null): T[] =>
 export function mensagem(erro: unknown) {
   const codigo = (erro as { code?: string })?.code;
   return codigo?.includes("already-exists")
-    ? "Você já votou nesta categoria."
+    ? "Esta operação já foi registrada."
     : codigo?.includes("failed-precondition")
-      ? "Operação indisponível. Confira a abertura da votação e a disponibilidade do projeto."
+      ? "Operação indisponível. Confira as associações e pause a votação antes de alterar equipes. Equipes com votos não podem mudar de categoria."
       : codigo?.includes("invalid-credential")
         ? "E-mail ou senha incorretos."
         : codigo?.includes("too-many-requests")

@@ -1,8 +1,8 @@
 import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getDatabase } from "firebase/database";
-import { getStorage } from "firebase/storage";
-import { getFunctions } from "firebase/functions";
+import { connectAuthEmulator, getAuth } from "firebase/auth";
+import { connectDatabaseEmulator, getDatabase } from "firebase/database";
+import { connectStorageEmulator, getStorage } from "firebase/storage";
+import { connectFunctionsEmulator, getFunctions } from "firebase/functions";
 
 const configuracaoFirebase = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "configuracao-pendente",
@@ -21,7 +21,17 @@ const aplicativo = initializeApp(configuracaoFirebase);
 export const autenticacao = getAuth(aplicativo);
 export const bancoDados = getDatabase(aplicativo);
 export const armazenamento = getStorage(aplicativo);
-export const funcoes = getFunctions(aplicativo);
+export const funcoes = getFunctions(
+  aplicativo,
+  import.meta.env.VITE_FIREBASE_FUNCTIONS_REGION || "us-central1",
+);
+
+if (import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === "true") {
+  connectAuthEmulator(autenticacao, "http://127.0.0.1:9099");
+  connectDatabaseEmulator(bancoDados, "127.0.0.1", 9000);
+  connectStorageEmulator(armazenamento, "127.0.0.1", 9199);
+  connectFunctionsEmulator(funcoes, "127.0.0.1", 5001);
+}
 
 export default aplicativo;
 
