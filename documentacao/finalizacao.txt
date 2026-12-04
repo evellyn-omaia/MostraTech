@@ -1,0 +1,167 @@
+AMOSTRATEC — FINALIZAÇÃO PARA PUBLICAÇÃO ESTÁTICA
+Base validada inicial: 4e02c0d8597d441401882fc33815714b9410ce8f (develop).
+
+RESUMO
+Frontend preparado para Vercel, preservando Firebase Auth/RTDB Spark e Hosting
+estático alternativo. Configuração Vercel contém apenas o fallback SPA. Nenhum
+novo serviço, faturamento, funcionalidade de exclusão ou alteração visual foi
+introduzido. A aplicação segue sem excluir ou alterar votos confirmados.
+
+REVISÃO E SEGURANÇA
+Foram revisados os arquivos versionados de código, tipos, contratos, serviços,
+autenticação, administração, votação, testes, configurações, assets e documentos.
+CSS, login, fluxo público e componentes visuais foram preservados. A auditoria
+das regras confirmou negação na raiz, perfis restritos, privacidade por UID,
+índice canônico curso/turno, janela de votação, timestamp e payload validados.
+O bloqueio de novas equipes durante votação aberta foi corrigido apenas na
+criação; restrições de equipes existentes e votos foram mantidas. Testes de
+regressão cobrem novo cadastro com votos existentes e proibição de exclusão.
+
+REMOÇÕES — 46 ARQUIVOS
+- documentacao/capturas-proporcoes/cadastro-equipe-desktop.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/cadastro-equipe-mobile.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/conclusao-desktop.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/conclusao-mobile.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/confirmacao-voto-desktop.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/confirmacao-voto-mobile.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/dashboard-desktop.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/dashboard-mobile.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/detalhes-desktop.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/detalhes-mobile.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/equipes-admin-desktop.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/equipes-admin-mobile.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/instrucoes-desktop.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/instrucoes-mobile.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/login-desktop.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/login-mobile.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/organizacao-desktop.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/organizacao-mobile.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/predios-desktop.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/predios-mobile.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/projetos-desktop.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/projetos-mobile.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/qr-codes-desktop.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/qr-codes-mobile.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/turno-curso-desktop.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-proporcoes/turno-curso-mobile.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-votacao/conclusao.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-votacao/detalhes-mobile.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-votacao/instrucoes.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-votacao/predios.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-votacao/projetos-desktop.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-votacao/projetos-mobile.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/capturas-votacao/turno-curso.png — captura histórica gerada; reproduzível pelos testes em test-results/
+- documentacao/carregamento-inicial.md — relatório histórico consolidado no README e guia de operação
+- documentacao/entrega.md — relatório histórico consolidado no README e guia de operação
+- documentacao/fluxo-votacao.txt — relatório histórico consolidado no README e guia de operação
+- documentacao/proporcoes-e-limpeza.txt — relatório histórico consolidado no README e guia de operação
+- documentacao/refinamento-interface-votacao.md — relatório histórico consolidado no README e guia de operação
+- frontend/.gitignore — padrões de exclusão consolidados no .gitignore da raiz
+- frontend/public/icons.svg — recurso do template sem referência no código
+- frontend/src/assets/hero.png — recurso do template sem referência no código
+- frontend/src/assets/react.svg — recurso do template sem referência no código
+- frontend/src/assets/vite.svg — recurso do template sem referência no código
+- frontend/src/index.css — somente comentário; estilos reais continuam em App.css
+- frontend/src/tipos/auditoria.ts — arquivo vazio, sem uso
+- frontend/src/tipos/ranking.ts — arquivo vazio, sem uso
+
+Código sem uso: removida somarResumos, resíduo de agregação por lotes da antiga
+arquitetura. Apenas o teste a referenciava; os testes de ranking/CSV passaram a
+usar agregarVotos, a mesma fonte utilizada pelo dashboard. Removida a reexportação
+de enderecoPublico em Cursos; o teste importa seu módulo próprio.
+Dependências de DevTools removidas: @vitejs/devtools, @vitejs/devtools-rolldown,
+@vitejs/devtools-vite. Dependências de runtime e mecanismos de cache preservados.
+
+ARQUIVOS MODIFICADOS OU ADICIONADOS
+- .gitignore
+- README.md
+- database.rules.json
+- documentacao/administrador-inicial.json
+- documentacao/finalizacao.txt
+- documentacao/operacao.md
+- frontend/.env.example
+- frontend/README.md
+- frontend/package-lock.json
+- frontend/package.json
+- frontend/public/marca/README.txt
+- frontend/src/administrativo/CodigosPredios.tsx
+- frontend/src/administrativo/Cursos.tsx
+- frontend/src/administrativo/enderecoPublico.ts
+- frontend/src/contratos/mostra.ts
+- frontend/src/main.tsx
+- frontend/src/ranking/resultados.ts
+- frontend/src/testes/interface.test.tsx
+- frontend/src/testes/resultados.test.ts
+- frontend/vercel.json
+- frontend/vite.config.ts
+- testes/emuladores.test.mjs
+- testes/navegador.mjs
+- testes/producao.test.mjs
+- testes/servidor-estatico.mjs
+
+ESTRUTURA FINAL
+Raiz: README.md, .gitignore, database.rules.json, firebase.json.
+frontend/: package.json/lock, tsconfigs, Vite/Vitest, .env.example, vercel.json,
+index.html, public/ e src/ (administrativo, autenticacao, componentes, configuracoes,
+contratos, organizacao, ranking, servicos, tipos, votacao e testes).
+scripts/: preparador de migração local e aditiva.
+testes/: segurança/votação, migração, produção, navegador, inicialização, desempenho
+e servidor estático exclusivo da validação local.
+documentacao/: operacao.md, finalizacao.txt e exemplos JSON de configuração.
+Arquivos locais ignorados, inclusive .env.local e backups, não foram apagados.
+
+GITIGNORE E CREDENCIAIS
+Ignorados: node_modules, dist, .vercel, .env reais, backups, credenciais de serviço,
+chaves privadas, logs, temporários, resultados de testes e configurações de editor.
+package.json, lockfile, .env.example, código e regras continuam versionados.
+Varredura de 206 objetos de texto históricos não identificou padrões de tokens
+GitHub, chave AWS ou chaves privadas. Nenhum arquivo sensível dessa classe está
+rastreado. Um e-mail pessoal no exemplo de administrador foi anonimizado; não
+era credencial de acesso. O histórico não foi reescrito. O SHA-256 de .env.local
+foi conferido antes/depois para confirmar sua preservação, sem registrar valores.
+
+CONFIGURAÇÃO DO VERCEL
+Framework Preset: Vite. Root Directory: frontend. Install Command: npm ci.
+Build Command: npm run build. Output Directory: dist. Node.js: 24.x (>=24.15).
+Production Branch: main. Backend: Firebase existente, sem Functions/Storage.
+Variáveis: VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN,
+VITE_FIREBASE_DATABASE_URL, VITE_FIREBASE_PROJECT_ID,
+VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID,
+VITE_PUBLIC_APP_URL e VITE_USE_EMULATORS=false. Valores não são incluídos aqui.
+QR Codes dependem de URL HTTPS definitiva configurada explicitamente; não há
+fallback para domínio fixo. Não se deriva o endereço de deployments de preview.
+AuthDomain continua o fornecido pelo Firebase, independentemente do host estático.
+
+VALIDAÇÃO
+Instalação limpa npm ci concluída em cópia isolada dos arquivos revisados.
+Na pasta local original, npm ci encontrou módulos nativos antigos bloqueados
+pelo Windows (EPERM); as dependências foram restauradas com npm install. Nenhum
+processo de outra sessão foi encerrado ou arquivo ignorado removido manualmente.
+Frontend: 64 testes aprovados, 9 arquivos. TypeScript e build aprovados.
+Segurança/votação: 12 testes aprovados nos emuladores. Migração: 2 aprovados.
+Produção: 2 aprovados (build recusa emuladores; artefato e fallback SPA corretos).
+Lint executado sobre a origem: sem erros, 6 avisos preexistentes. Audit: zero
+vulnerabilidades. Build estático preserva assets e acessos diretos às rotas.
+Navegador, inicialização e desempenho com build de produção: aprovados.
+Cadastro pela interface com votação aberta e votos existentes: aprovado;
+os registros anteriores foram comparados antes/depois e ficaram idênticos.
+Treze telas/estados de modal passaram nas nove resoluções solicitadas.
+Rotas diretas, query de QR e arquivos JS/CSS no servidor estático: aprovados.
+As evidências geradas ficam somente em test-results/.
+
+PENDÊNCIAS DE PUBLICAÇÃO MANUAL
+1. Escolher e configurar o domínio público estável do Vercel.
+2. Cadastrar as variáveis web Firebase no Vercel e realizar o deploy manual.
+3. Adicionar o hostname definitivo aos domínios autorizados de Authentication.
+4. Homologar Google real, e-mails e câmera física dos QR Codes no domínio final.
+5. Publicar manualmente as regras revisadas no Firebase, após backup e autorização,
+   para permitir novos cadastros de equipes durante a votação em produção.
+6. Conferir cotas e elegibilidade dos planos gratuitos para o uso da instituição.
+Nenhum deploy Firebase/Vercel ou dado de produção foi alterado nesta tarefa.
+
+VERSIONAMENTO
+develop mantém todas as melhorias. main é criada da versão final validada e
+definida como padrão no GitHub. Não há force push ou reescrita de histórico.
+Hashes finais e confirmação dos pushes são informados após verificação remota
+na entrega; também podem ser conferidos com git rev-parse origin/develop e
+git rev-parse origin/main. Ao terminar, a branch local ativa é develop.

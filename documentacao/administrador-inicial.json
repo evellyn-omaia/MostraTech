@@ -1,10 +1,10 @@
 {
-    "UID_DO_ADMINISTRADOR": {
-        "id": "UID_DO_ADMINISTRADOR",
-        "nome": "Administrador",
-        "email": "maiaevellyn84@gmail.com",
-        "perfil": "administrador",
-        "ativo": true,
-        "criadoEm": 0
-    }
+  "UID_DO_ADMINISTRADOR": {
+    "id": "UID_DO_ADMINISTRADOR",
+    "nome": "Administrador",
+    "email": "administrador@example.invalid",
+    "perfil": "administrador",
+    "ativo": true,
+    "criadoEm": 0
+  }
 }
