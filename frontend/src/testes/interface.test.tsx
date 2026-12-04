@@ -14,7 +14,8 @@ import FluxoVotacao from "../votacao/FluxoVotacao";
 import Dashboard from "../administrativo/Dashboard";
 import Administracao from "../administrativo/Administracao";
 import Login from "../autenticacao/Login";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import ApagarVotacoes from "../administrativo/ApagarVotacoes";
+import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { enderecoPublico } from "../administrativo/Cursos";
 import Organizacao from "../administrativo/Cursos";
 vi.mock("../organizacao/Mostra", () => ({ useMostra: vi.fn() }));
@@ -30,6 +31,7 @@ vi.mock("../servicos/dados", () => ({
   mensagem: () => "Não foi possível concluir.",
 }));
 vi.mock("firebase/auth", () => ({
+  signOut: vi.fn().mockResolvedValue(undefined),
   signInWithEmailAndPassword: vi.fn(),
   sendPasswordResetEmail: vi.fn(),
 }));
@@ -190,7 +192,7 @@ describe("Modelo compacto e fluxo público", () => {
   });
   it("oferece exatamente os dois prédios e navega ao clicar no card", () => {
     mostrar(<FluxoVotacao />, "/predios");
-    expect(screen.getAllByRole("link")).toHaveLength(2);
+    expect(screen.getAllByRole("link")).toHaveLength(3);
     fireEvent.click(screen.getByRole("link", { name: /Mecatrônica/ }));
     expect(
       screen.getByRole("heading", { name: "Selecione o turno e o curso" }),
@@ -471,6 +473,27 @@ it("dashboard encerra carregamento quando os dados nunca chegaram e houve falha"
 });
 
 describe("Instruções e detalhes", () => {
+  it("volta dos prédios às instruções sem sair ou perder o prédio do QR", () => {
+    mostrar(<FluxoVotacao />, "/predios?predio=automotiva");
+    fireEvent.click(screen.getByRole("link", { name: "Voltar" }));
+    expect(screen.getByRole("heading", { name: "Como funciona a votação?" })).toBeTruthy();
+    expect(signOut).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Começar votação/ }));
+    expect(screen.getByText("Automotiva")).toBeTruthy();
+  });
+  it("encerra a sessão somente ao voltar das instruções para o login", () => {
+    mostrar(<FluxoVotacao />, "/instrucoes");
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    expect(signOut).toHaveBeenCalledOnce();
+    expect(executar).not.toHaveBeenCalled();
+  });
+  it("retorna dos projetos à categoria noturna preservando o accordion", () => {
+    vi.mocked(useMostra).mockReturnValue(mostraComProjetos());
+    mostrar(<FluxoVotacao />, "/equipes?predio=mecatronica&categoria=noite");
+    fireEvent.click(screen.getByRole("link", { name: "Voltar" }));
+    expect(screen.getByRole("button", { name: "Noite" }).getAttribute("aria-expanded")).toBe("true");
+    expect(signOut).not.toHaveBeenCalled();
+  });
   it("orienta cada novo login e preserva o prédio do QR", () => {
     sessionStorage.clear();
     mostrar(<FluxoVotacao />, "/?predio=automotiva");
@@ -489,6 +512,45 @@ describe("Instruções e detalhes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.body.style.overflow).toBe("");
+  });
+});
+
+describe("Limpeza de votações", () => {
+  it("bloqueia a limpeza enquanto a votação está aberta", () => {
+    vi.mocked(useMostra).mockReturnValue(mostraComProjetos());
+    mostrar(<ApagarVotacoes />);
+    expect((screen.getByRole("button", { name: "Apagar votações e resultados" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(executar).not.toHaveBeenCalled();
+  });
+  it("exige duas verificações antes de apagar e preserva o escopo escolhido", async () => {
+    const m = mostraComProjetos();
+    vi.mocked(useMostra).mockReturnValue({ ...m, votacao: { ...m.votacao, situacao: "pausado" } });
+    mostrar(<ApagarVotacoes />);
+    fireEvent.click(screen.getByRole("button", { name: "Apagar votações e resultados" }));
+    expect(screen.getByRole("dialog", { name: "1 de 2 — Revisar limpeza" })).toBeTruthy();
+    const continuar = screen.getByRole("button", { name: "Continuar para segunda verificação" });
+    expect((continuar as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Votações a apagar"), { target: { value: "todas" } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(continuar);
+    expect(screen.getByRole("dialog", { name: "2 de 2 — Confirmar exclusão" })).toBeTruthy();
+    const apagar = screen.getByRole("button", { name: "Apagar definitivamente" });
+    expect((apagar as HTMLButtonElement).disabled).toBe(true);
+    expect(executar).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Digite APAGAR VOTACOES para confirmar"), { target: { value: "APAGAR VOTACOES" } });
+    fireEvent.click(apagar);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(executar).toHaveBeenCalledWith("administrar", { operacao: "apagarVotacoes", escopo: "todas", confirmacao: "APAGAR VOTACOES", edicaoId: "amostratec" });
+    expect(screen.getByText(/Votações e resultados apagados/)).toBeTruthy();
+  });
+  it("cancelar na primeira verificação não apaga nada", () => {
+    const m = mostraComProjetos();
+    vi.mocked(useMostra).mockReturnValue({ ...m, votacao: { ...m.votacao, situacao: "encerrado" } });
+    mostrar(<ApagarVotacoes />);
+    fireEvent.click(screen.getByRole("button", { name: "Apagar votações e resultados" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(executar).not.toHaveBeenCalled();
   });
 });
 

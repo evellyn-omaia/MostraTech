@@ -187,9 +187,59 @@ try {
     });
   };
   observar(pagina);
+  const resolucoes = [[320,568],[360,640],[390,844],[430,932],[768,1024],[1024,768],[1280,720],[1366,768],[1920,1080]];
+  async function proporcoes(p, nome) {
+    const anterior = p.viewportSize();
+    await mkdir("test-results/proporcoes", { recursive: true });
+    for (const [width, height] of resolucoes) {
+      await p.setViewportSize({ width, height });
+      const medidas = await p.evaluate(() => {
+        const dialogo = document.querySelector("dialog[open]");
+        const r = dialogo?.getBoundingClientRect();
+        const progresso = document.querySelector(".progresso-votacao")?.getBoundingClientRect();
+        const projetos = document.querySelector(".projetos")?.getBoundingClientRect();
+        return { largura: document.documentElement.scrollWidth, altura: document.documentElement.scrollHeight,
+          modal: r && { x:r.x, y:r.y, right:r.right, bottom:r.bottom, width:r.width },
+          progresso: progresso?.height, projetos: projetos?.top };
+      });
+      assert.ok(medidas.largura <= width, `${nome}: overflow horizontal em ${width}x${height}`);
+      if (nome === "login" && width >= 768) assert.ok(medidas.altura <= height, `Login exige rolagem em ${width}x${height}: ${medidas.altura}`);
+      if (nome === "login") {
+        const cartao = await p.locator(".pagina-login").boundingBox();
+        assert.ok(Math.abs(cartao.x + cartao.width / 2 - width / 2) < 2, "Login deve estar centralizado horizontalmente.");
+        if (width >= 768) assert.ok(Math.abs(cartao.y + cartao.height / 2 - height / 2) < 2, "Login deve estar centralizado verticalmente.");
+      }
+      if (medidas.modal) {
+        const r = medidas.modal;
+        assert.ok(r.x >= 0 && r.y >= 0 && r.right <= width + 1 && r.bottom <= height + 1, `${nome}: modal fora da tela ${width}x${height}`);
+        const fechar = p.getByRole("button", { name: "Fechar", exact: true });
+        await expect(fechar).toBeInViewport();
+        const dialogo = p.getByRole("dialog").last();
+        await dialogo.evaluate(d => { d.scrollTop = d.scrollHeight; });
+        await expect(fechar).toBeInViewport();
+        await dialogo.evaluate(d => { d.scrollTop = 0; });
+      }
+      if (medidas.progresso) assert.ok(medidas.progresso <= 110, `Progresso excessivo: ${medidas.progresso}`);
+      if (["dashboard", "equipes-admin", "organizacao"].includes(nome) && width < 900) {
+        await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        const livre = await p.evaluate(() => {
+          const ultimo = document.querySelector(".pagina-admin > :last-child")?.getBoundingClientRect();
+          const nav = document.querySelector(".navegacao-admin")?.getBoundingClientRect();
+          return !ultimo || !nav || ultimo.bottom <= nav.top + 1;
+        });
+        assert.ok(livre, `${nome}: conteúdo final encoberto pela navegação`);
+        await p.evaluate(() => window.scrollTo(0, 0));
+      }
+      if (nome === "projetos" && width >= 1024) assert.ok(medidas.projetos < 420, `Projetos começam muito abaixo: ${medidas.projetos}`);
+      if (width === 390 || width === 1366) await p.screenshot({ path: `test-results/proporcoes/${nome}-${width === 390 ? "mobile" : "desktop"}.png`, fullPage: true, animations: "disabled" });
+    }
+    await p.setViewportSize(anterior);
+    console.log(`Proporções aprovadas: ${nome}, 9 resoluções.`);
+  }
   async function login(p, c, rota = "/") {
     await p.goto(origem + rota);
     if (c === administrador) {
+      await proporcoes(p, "login");
       await p.screenshot({ path: "test-results/login-desktop.png", fullPage: true, animations: "disabled" });
       await p.setViewportSize({ width: 390, height: 844 });
       await p.screenshot({ path: "test-results/login-mobile.png", fullPage: true, animations: "disabled" });
@@ -200,6 +250,7 @@ try {
     await p.getByRole("button", { name: "Entrar", exact: true }).click();
     if (c !== administrador) {
       await expect(p.getByRole("heading", { name: "Como funciona a votação?" })).toBeVisible();
+      await proporcoes(p, "instrucoes");
       await p.screenshot({ path: "test-results/instrucoes.png", fullPage: true, animations: "disabled" });
       await p.getByRole("button", { name: /(?:Começar|Continuar) votação/ }).click();
     }
@@ -217,6 +268,7 @@ try {
     path: "test-results/dashboard-vazio.png",
     fullPage: true, animations: "disabled",
   });
+  await proporcoes(pagina, "dashboard");
   console.log("Dashboard vazio aprovado.");
   await pagina.getByRole("link", { name: "Organização", exact: true }).click();
   await expect(pagina.locator(".codigo-predio img")).toHaveCount(0);
@@ -225,6 +277,7 @@ try {
     path: "test-results/organizacao-desktop.png",
     fullPage: true, animations: "disabled",
   });
+  await proporcoes(pagina, "organizacao");
   for (const largura of [320, 390, 1440]) {
     await pagina.setViewportSize({ width: largura, height: 900 });
     assert.ok(
@@ -244,6 +297,7 @@ try {
     .getByRole("button", { name: "QR Codes dos prédios", exact: true })
     .click();
   await expect(pagina.locator(".codigo-predio img")).toHaveCount(2);
+  await proporcoes(pagina, "qr-codes");
   await pagina.screenshot({ path: "test-results/qr-codes.png", fullPage: true, animations: "disabled" });
   await pagina.getByRole("button", { name: "Fechar", exact: true }).click();
   await expect(pagina.getByRole("dialog")).toHaveCount(0);
@@ -263,6 +317,7 @@ try {
   );
   await pagina.getByRole("link", { name: "Equipes", exact: true }).click();
   await pagina.getByRole("button", { name: "Adicionar equipe" }).click();
+  await proporcoes(pagina, "cadastro-equipe");
   await pagina.screenshot({ path: "test-results/cadastro-equipe.png", fullPage: true, animations: "disabled" });
   await pagina
     .getByLabel("Nome do projeto", { exact: true })
@@ -306,6 +361,7 @@ try {
   await pagina.getByRole("button", { name: "Salvar equipe" }).click();
   await expect(pagina.getByText("Equipe salva com sucesso.")).toBeVisible();
   await expect(pagina.getByAltText("Projeto com fotografia")).toBeVisible();
+  await proporcoes(pagina, "equipes-admin");
   await pagina.screenshot({ path: "test-results/equipes-desktop.png", fullPage: true, animations: "disabled" });
   const equipes = await db("equipes", undefined, "GET"),
     id = Object.keys(equipes)[0];
@@ -403,8 +459,17 @@ try {
   await expect(
     eleitor.getByRole("heading", { name: "Selecione o turno e o curso" }),
   ).toBeVisible();
+  await proporcoes(eleitor, "turno-curso");
   await eleitor.screenshot({ path: "test-results/turno-curso.png", fullPage: true, animations: "disabled" });
-  await eleitor.getByRole("link", { name: "Prédios", exact: true }).click();
+  await eleitor.getByRole("link", { name: "Voltar", exact: true }).click();
+  await proporcoes(eleitor, "predios");
+  const antesVoltar = eleitor.url();
+  await eleitor.getByRole("link", { name: "Voltar", exact: true }).click();
+  await expect(eleitor.getByRole("heading", { name: "Como funciona a votação?" })).toBeVisible();
+  await eleitor.getByRole("button", { name: /Começar votação/ }).click();
+  await expect(eleitor.getByRole("heading", { name: "Selecione o turno e o curso" })).toBeVisible();
+  await eleitor.getByRole("link", { name: "Voltar", exact: true }).click();
+  assert.equal(eleitor.url(), antesVoltar);
   await eleitor.screenshot({ path: "test-results/predios.png", fullPage: true, animations: "disabled" });
   await eleitor.getByRole("link", { name: /Mecatrônica/ }).click();
   await eleitor.getByRole("link", { name: /Mecânica/ }).click();
@@ -412,6 +477,7 @@ try {
   const ampliarFoto = eleitor.getByRole("button", { name: "Ampliar fotografia de Projeto atualizado", exact: true });
   await ampliarFoto.click();
   await expect(eleitor.getByRole("dialog", { name: "Projeto atualizado", exact: true })).toBeVisible();
+  await proporcoes(eleitor, "detalhes");
   await eleitor.screenshot({ path: "test-results/detalhes-mobile.png", fullPage: true, animations: "disabled" });
   assert.equal(await eleitor.evaluate(() => document.body.style.overflow), "hidden");
   await eleitor.keyboard.press("Escape");
@@ -423,6 +489,7 @@ try {
     return img.getBoundingClientRect().height;
   });
   assert.ok(alturaFoto > 0, "A fotografia deve continuar visível depois de fechar a ampliação.");
+  await proporcoes(eleitor, "projetos");
   await eleitor.screenshot({ path: "test-results/projetos-mobile.png", fullPage: true, animations: "disabled" });
   await eleitor.setViewportSize({ width: 1280, height: 900 });
   await eleitor.screenshot({ path: "test-results/projetos-desktop.png", fullPage: true, animations: "disabled" });
@@ -435,6 +502,7 @@ try {
   await expect(eleitor.getByRole("dialog")).toHaveCount(0);
   await eleitor.getByRole("button", { name: /Ver detalhes do projeto/ }).click();
   await eleitor.getByRole("dialog").getByRole("button", { name: "Votar neste projeto", exact: true }).click();
+  await proporcoes(eleitor, "confirmacao-voto");
   await eleitor.screenshot({ path: "test-results/confirmacao-voto.png", fullPage: true, animations: "disabled" });
   await eleitor.getByRole("button", { name: "Cancelar", exact: true }).click();
   await eleitor.getByRole("button", { name: "Votar neste projeto", exact: true }).click();
@@ -444,6 +512,7 @@ try {
   assert.equal(persistido.equipeId, id);
   assert.equal(typeof persistido.registradoEm, "number");
   await expect(eleitor.getByRole("dialog", { name: "Votação concluída!" })).toBeVisible();
+  await proporcoes(eleitor, "conclusao");
   await eleitor.screenshot({ path: "test-results/conclusao.png", fullPage: true, animations: "disabled" });
   await eleitor.getByRole("button", { name: "Fechar", exact: true }).click();
   await expect(eleitor.getByText("Todos os votos registrados ✓")).toBeVisible();
@@ -528,7 +597,7 @@ try {
   await expect(eleitor.getByText("Automotiva", { exact: true })).toBeVisible();
   await eleitor.reload();
   await expect(eleitor.getByRole("heading", { name: "Selecione o turno e o curso" })).toBeVisible();
-  await eleitor.getByRole("link", { name: "Prédios", exact: true }).click();
+  await eleitor.getByRole("link", { name: "Voltar", exact: true }).click();
   await expect(eleitor.getByText("Todos os votos registrados ✓")).toBeVisible();
   const catNoite = "amostratec_mecanica_noite";
   await db(`categorias/${catNoite}`, { id: catNoite, eventoId: "amostratec", cursoId: "mecanica", turnoId: "noite", ativa: true, obrigatoria: false });
@@ -551,6 +620,53 @@ try {
   await eleitor.getByRole("button", { name: "Revisar os projetos" }).click();
   await expect(eleitor.getByText("Todos os votos registrados ✓")).toBeVisible();
   console.log("QR Automotiva, reload, logout, retomada, categoria vazia, nova equipe e categoria compartilhada aprovados.");
+  await eleitor.getByRole("link", { name: "Voltar", exact: true }).click();
+  await expect(eleitor.getByRole("heading", { name: "Como funciona a votação?" })).toBeVisible();
+  await eleitor.getByRole("button", { name: "Voltar", exact: true }).click();
+  await expect(eleitor.getByRole("heading", { name: "Bem-vindo(a)!" })).toBeVisible();
+  assert.equal(Object.keys(await db(`votos/amostratec/${publico.localId}`, undefined, "GET")).length, 2, "Voltar ao login preserva votos.");
+  // A limpeza só é exercitada nos emuladores, após as duas verificações.
+  await expect(pagina.getByRole("button", { name: "Apagar votações e resultados", exact: true })).toBeDisabled();
+  if (!(await pagina.locator(".controle-votacao").evaluate(d => d.open))) await pagina.locator(".controle-votacao > summary").click();
+  await pagina.locator('[name="situacao"]').selectOption("pausado");
+  await pagina.getByRole("button", { name: "Salvar controle da votação" }).click();
+  await expect(pagina.locator(".resumo-votacao .situacao")).toHaveText("Pausada");
+  await db("votos/anterior", { pessoa: { categoria: { legado: true } } });
+  for (const raiz of ["rankings", "resumos", "agregacoes"]) await db(raiz, { amostratec: { total: 3 }, anterior: { total: 1 } });
+  await db("auditoria/teste-limpeza", { operacao: "preservar" });
+  const usuariosAntes = await db("usuarios", undefined, "GET");
+  const projetosAntes = await db("equipes", undefined, "GET");
+  const abrirLimpeza = () => pagina.getByRole("button", { name: "Apagar votações e resultados", exact: true }).click();
+  await abrirLimpeza();
+  await pagina.getByRole("button", { name: "Cancelar", exact: true }).click();
+  assert.ok(await db("votos/amostratec", undefined, "GET"));
+  await abrirLimpeza();
+  await proporcoes(pagina, "limpeza-revisao");
+  await expect(pagina.getByRole("button", { name: "Continuar para segunda verificação" })).toBeDisabled();
+  await pagina.getByRole("dialog").getByRole("checkbox").check();
+  await pagina.getByRole("button", { name: "Continuar para segunda verificação" }).click();
+  await proporcoes(pagina, "limpeza-confirmacao");
+  await expect(pagina.getByRole("button", { name: "Apagar definitivamente" })).toBeDisabled();
+  await pagina.getByLabel("Digite APAGAR VOTACOES para confirmar").fill("APAGAR VOTACOES");
+  await pagina.getByRole("button", { name: "Apagar definitivamente" }).click();
+  await expect(pagina.getByRole("dialog")).toHaveCount(0);
+  await expect(pagina.locator(".indicadores strong")).toHaveText(["4", "0", "0"]);
+  for (const raiz of ["votos", "rankings", "resumos", "agregacoes"]) {
+    assert.equal(await db(`${raiz}/amostratec`, undefined, "GET"), null);
+    assert.ok(await db(`${raiz}/anterior`, undefined, "GET"));
+  }
+  await abrirLimpeza();
+  await pagina.getByLabel("Votações a apagar").selectOption("todas");
+  await pagina.getByRole("dialog").getByRole("checkbox").check();
+  await pagina.getByRole("button", { name: "Continuar para segunda verificação" }).click();
+  await pagina.getByLabel("Digite APAGAR VOTACOES para confirmar").fill("APAGAR VOTACOES");
+  await pagina.getByRole("button", { name: "Apagar definitivamente" }).click();
+  await expect(pagina.getByRole("dialog")).toHaveCount(0);
+  for (const raiz of ["votos", "rankings", "resumos", "agregacoes"]) assert.equal(await db(raiz, undefined, "GET"), null);
+  assert.deepEqual(await db("usuarios", undefined, "GET"), usuariosAntes);
+  assert.deepEqual(await db("equipes", undefined, "GET"), projetosAntes);
+  assert.deepEqual(await db("auditoria/teste-limpeza", undefined, "GET"), { operacao: "preservar" });
+  console.log("Limpeza com duas verificações: edição atual e todas as edições aprovadas; usuários, projetos e auditoria preservados.");
   assert.deepEqual(proibidas, []);
   assert.deepEqual(erros, []);
   console.log(
