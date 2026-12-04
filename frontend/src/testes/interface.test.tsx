@@ -14,7 +14,6 @@ import FluxoVotacao from "../votacao/FluxoVotacao";
 import Dashboard from "../administrativo/Dashboard";
 import Administracao from "../administrativo/Administracao";
 import Login from "../autenticacao/Login";
-import ApagarVotacoes from "../administrativo/ApagarVotacoes";
 import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { enderecoPublico } from "../administrativo/Cursos";
 import Organizacao from "../administrativo/Cursos";
@@ -512,45 +511,6 @@ describe("Instruções e detalhes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.body.style.overflow).toBe("");
-  });
-});
-
-describe("Limpeza de votações", () => {
-  it("bloqueia a limpeza enquanto a votação está aberta", () => {
-    vi.mocked(useMostra).mockReturnValue(mostraComProjetos());
-    mostrar(<ApagarVotacoes />);
-    expect((screen.getByRole("button", { name: "Apagar votações e resultados" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(executar).not.toHaveBeenCalled();
-  });
-  it("exige duas verificações antes de apagar e preserva o escopo escolhido", async () => {
-    const m = mostraComProjetos();
-    vi.mocked(useMostra).mockReturnValue({ ...m, votacao: { ...m.votacao, situacao: "pausado" } });
-    mostrar(<ApagarVotacoes />);
-    fireEvent.click(screen.getByRole("button", { name: "Apagar votações e resultados" }));
-    expect(screen.getByRole("dialog", { name: "1 de 2 — Revisar limpeza" })).toBeTruthy();
-    const continuar = screen.getByRole("button", { name: "Continuar para segunda verificação" });
-    expect((continuar as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Votações a apagar"), { target: { value: "todas" } });
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(continuar);
-    expect(screen.getByRole("dialog", { name: "2 de 2 — Confirmar exclusão" })).toBeTruthy();
-    const apagar = screen.getByRole("button", { name: "Apagar definitivamente" });
-    expect((apagar as HTMLButtonElement).disabled).toBe(true);
-    expect(executar).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("Digite APAGAR VOTACOES para confirmar"), { target: { value: "APAGAR VOTACOES" } });
-    fireEvent.click(apagar);
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(executar).toHaveBeenCalledWith("administrar", { operacao: "apagarVotacoes", escopo: "todas", confirmacao: "APAGAR VOTACOES", edicaoId: "amostratec" });
-    expect(screen.getByText(/Votações e resultados apagados/)).toBeTruthy();
-  });
-  it("cancelar na primeira verificação não apaga nada", () => {
-    const m = mostraComProjetos();
-    vi.mocked(useMostra).mockReturnValue({ ...m, votacao: { ...m.votacao, situacao: "encerrado" } });
-    mostrar(<ApagarVotacoes />);
-    fireEvent.click(screen.getByRole("button", { name: "Apagar votações e resultados" }));
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(executar).not.toHaveBeenCalled();
   });
 });
 

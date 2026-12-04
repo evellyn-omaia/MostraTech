@@ -1,85 +1,20 @@
-AMOSTRATEC — PROPORÇÕES, NAVEGAÇÃO E LIMPEZA ADMINISTRATIVA
-Base: 2da45b7a6c209d24321c46086f0c06fb5aea6961, develop atualizada e limpa.
+AMOSTRATEC - PROPORCOES E NAVEGACAO
 
-INTERFACE
-Login centralizado, com logo menor, campos e ações mais próximos. Altura
-responsiva com dvh, sem zoom ou escala global. Rolagem natural em telas baixas.
-Cabeçalhos, títulos, cards, avisos, administração e modais mais compactos,
-mantendo cores, gradientes, tipografia, fotos, animações e efeitos existentes.
-Cards de prédio organizados com ícone ao lado do texto, sem repetir Mostra
-Técnica. Progresso individual menor, com a mesma barra azul/ciano.
-Projetos começam mais perto do cabeçalho; fotos continuam em destaque e a
-grade é responsiva. Um projeto por linha no celular.
-Modais têm limites pela viewport, rolagem interna e título/fechar acessível
-ao rolar. A área administrativa mantém espaço para a navegação inferior.
+Ajustes de login, cards, titulos, progresso, modais e administracao mantidos.
+Componente Voltar preserva o contexto do predio e turno entre as etapas.
+Capturas desktop/mobile em documentacao/capturas-proporcoes/ (26 PNGs).
+A validacao responsiva cobre as nove resolucoes solicitadas, de 320x568 a
+1920x1080, sem overflow horizontal, com login centralizado em telas maiores.
 
-NAVEGAÇÃO
-Componente Voltar reutilizável, antes do conteúdo em todas as etapas:
-instruções -> login (signOut); prédios -> instruções; turnos/cursos -> prédios;
-projetos -> turnos/cursos. As etapas internas preservam sessão, votos, prédio
-do QR Code e turno selecionado. Fechar detalhes retorna à lista existente.
+REVERSAO DA LIMPEZA ADMINISTRATIVA
+A pedido do usuario, foram removidos o botao, as duas confirmacoes, a operacao
+administrativa de exclusao, o PATCH na raiz e as permissoes de exclusao.
+Usuarios, projetos e votos existentes nao foram alterados.
+As Security Rules voltaram integralmente ao estado anterior a essa funcao.
+Os testes e capturas exclusivos da limpeza foram removidos.
+Foi acrescentado um teste de regressao que impede o administrador de apagar
+votos mesmo com a votacao pausada, inclusive via PATCH na raiz.
 
-LIMPEZA ADMINISTRATIVA (SOLICITAÇÃO ADICIONAL)
-Dashboard -> Votação -> Apagar votações e resultados.
-Disponível somente com votação pausada ou encerrada.
-1. Escolher edição atual ou todas as edições, ler os efeitos e marcar ciência.
-2. Digitar APAGAR VOTACOES e clicar em Apagar definitivamente.
-As quatro raízes votos, rankings, resumos e agregacoes são limpas num único
-PATCH atômico, no escopo escolhido. Usuários, projetos/equipes, fotografias,
-categorias, configurações e auditoria são preservados. O painel atualiza
-automaticamente e a votação permanece fechada. Depois de reaberta, os usuários
-poderão votar novamente. A exclusão é permanente.
-O serviço revalida perfil ativo de administrador, edição e situação no banco.
-As Security Rules permitem apenas exclusão nesses caminhos por administrador
-ativo com votação pausada/encerrada; não autorizam criar ou modificar votos.
-
-VALIDAÇÃO
-- 68 testes de frontend aprovados (inclui retorno, contexto noturno, duas
-  verificações, cancelamento, bloqueio durante votação aberta e PATCH limitado).
-- 11 testes de segurança/votação aprovados nos emuladores Auth/Realtime Database.
-  Inclui limpeza atômica, recusa a público/professor/anônimo/admin inativo,
-  recusa durante votação aberta e tentativa de apagar equipes, preservação de
-  outras edições no escopo atual e preservação de cadastros/auditoria.
-- 2 testes de migração aprovados.
-- Inicialização aprovada: sessão restaurada, troca de usuário, conexão lenta,
-  transporte RTDB bloqueado e edição atrasada, sem F5 adicional.
-- Desempenho aprovado com build de produção: navegação reutiliza as requisições
-  e assinaturas existentes, sem novas bibliotecas ou listeners por componente.
-- Edge com build de produção e projeto demo: login, Google simulado, QR Codes,
-  accordion, detalhes, voto, progresso, conclusão, retorno ao login preservando
-  votos, edição de equipes, rankings, exportação e limpeza nos dois escopos.
-- 15 telas/estados em 9 resoluções: 320x568, 360x640, 390x844, 430x932,
-  768x1024, 1024x768, 1280x720, 1366x768, 1920x1080. Sem overflow horizontal;
-  login sem rolagem e centralizado nas resoluções a partir de 768px de largura;
-  progresso até 110px; projetos iniciam antes de 420px no desktop; modais
-  dentro da viewport e fechar acessível após rolagem; conteúdo administrativo
-  final não fica encoberto pela navegação inferior.
-- TypeScript e build de produção aprovados.
-- Lint sem erros, sete avisos preexistentes. npm audit: zero vulnerabilidades.
-- Capturas desktop/mobile em documentacao/capturas-proporcoes/ (30 PNGs).
-
-ARQUIVOS
-frontend/src/App.css
-frontend/src/componentes/Voltar.tsx
-frontend/src/votacao/FluxoVotacao.tsx
-frontend/src/administrativo/ApagarVotacoes.tsx
-frontend/src/administrativo/ControleVotacao.tsx
-frontend/src/servicos/operacoes.ts
-frontend/src/servicos/rest.ts
-database.rules.json
-frontend/src/testes/interface.test.tsx
-frontend/src/testes/operacoes.test.ts
-frontend/src/testes/cache.test.ts
-testes/emuladores.test.mjs
-testes/navegador.mjs
-README.md
-documentacao/proporcoes-e-limpeza.txt
-documentacao/capturas-proporcoes/
-
-PUBLICAÇÃO E LIMITES
-Somente código na develop; nenhum deploy ou acesso de escrita à produção.
-O botão depende da futura publicação das novas database.rules.json e do build
-no Firebase, mediante autorização. As regras foram publicadas apenas nos
-emuladores. Nenhuma votação real foi apagada. .env.local foi preservado.
-Capturas e votos de teste usam somente dados fictícios do projeto demo.
-Teclado virtual físico e câmera de celular não foram utilizados nesta validação.
+Validacao: testes de frontend, TypeScript, build, lint, audit, seguranca nos
+emuladores, migracao, inicializacao, desempenho e navegador.
+Nenhum deploy Firebase foi realizado. .env.local foi preservado.

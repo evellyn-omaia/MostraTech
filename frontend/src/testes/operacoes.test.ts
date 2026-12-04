@@ -15,28 +15,6 @@ vi.mock("../servicos/rest", () => ({
 beforeEach(() => {
   vi.clearAllMocks();
 });
-it("limpeza exige administrador, votação fechada, edição atual e confirmação", async () => {
-  let perfil = "publico", situacao = "aberto";
-  vi.mocked(requisitar).mockImplementation(async (caminho, metodo) => {
-    if (caminho === "configuracoes/mostra") return { edicaoId: "amostratec" };
-    if (caminho === "usuarios/pessoa") return { perfil, ativo: true };
-    if (caminho === "configuracoes/amostratec") return { votacao: { situacao } };
-    if (caminho === "" && metodo === "PATCH") return null;
-    throw Error("Caminho inesperado");
-  });
-  const dados = { operacao: "apagarVotacoes", edicaoId: "amostratec", escopo: "atual", confirmacao: "APAGAR VOTACOES" };
-  await expect(executar("administrar", { ...dados, confirmacao: "" })).rejects.toThrow("duas verificações");
-  await expect(executar("administrar", { ...dados, edicaoId: "outra" })).rejects.toThrow("edição");
-  await expect(executar("administrar", dados)).rejects.toThrow("administradores");
-  perfil = "administrador";
-  await expect(executar("administrar", dados)).rejects.toThrow("Pause ou encerre");
-  expect(vi.mocked(requisitar).mock.calls.some(([, metodo]) => metodo === "PATCH")).toBe(false);
-  situacao = "pausado";
-  await executar("administrar", dados);
-  expect(requisitar).toHaveBeenCalledWith("", "PATCH", { "votos/amostratec": null, "rankings/amostratec": null, "resumos/amostratec": null, "agregacoes/amostratec": null });
-  await executar("administrar", { ...dados, escopo: "todas" });
-  expect(requisitar).toHaveBeenCalledWith("", "PATCH", { votos: null, rankings: null, resumos: null, agregacoes: null });
-});
 function preparar({
   existente = null,
   falha = false,

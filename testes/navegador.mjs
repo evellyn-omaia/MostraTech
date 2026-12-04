@@ -625,48 +625,6 @@ try {
   await eleitor.getByRole("button", { name: "Voltar", exact: true }).click();
   await expect(eleitor.getByRole("heading", { name: "Bem-vindo(a)!" })).toBeVisible();
   assert.equal(Object.keys(await db(`votos/amostratec/${publico.localId}`, undefined, "GET")).length, 2, "Voltar ao login preserva votos.");
-  // A limpeza só é exercitada nos emuladores, após as duas verificações.
-  await expect(pagina.getByRole("button", { name: "Apagar votações e resultados", exact: true })).toBeDisabled();
-  if (!(await pagina.locator(".controle-votacao").evaluate(d => d.open))) await pagina.locator(".controle-votacao > summary").click();
-  await pagina.locator('[name="situacao"]').selectOption("pausado");
-  await pagina.getByRole("button", { name: "Salvar controle da votação" }).click();
-  await expect(pagina.locator(".resumo-votacao .situacao")).toHaveText("Pausada");
-  await db("votos/anterior", { pessoa: { categoria: { legado: true } } });
-  for (const raiz of ["rankings", "resumos", "agregacoes"]) await db(raiz, { amostratec: { total: 3 }, anterior: { total: 1 } });
-  await db("auditoria/teste-limpeza", { operacao: "preservar" });
-  const usuariosAntes = await db("usuarios", undefined, "GET");
-  const projetosAntes = await db("equipes", undefined, "GET");
-  const abrirLimpeza = () => pagina.getByRole("button", { name: "Apagar votações e resultados", exact: true }).click();
-  await abrirLimpeza();
-  await pagina.getByRole("button", { name: "Cancelar", exact: true }).click();
-  assert.ok(await db("votos/amostratec", undefined, "GET"));
-  await abrirLimpeza();
-  await proporcoes(pagina, "limpeza-revisao");
-  await expect(pagina.getByRole("button", { name: "Continuar para segunda verificação" })).toBeDisabled();
-  await pagina.getByRole("dialog").getByRole("checkbox").check();
-  await pagina.getByRole("button", { name: "Continuar para segunda verificação" }).click();
-  await proporcoes(pagina, "limpeza-confirmacao");
-  await expect(pagina.getByRole("button", { name: "Apagar definitivamente" })).toBeDisabled();
-  await pagina.getByLabel("Digite APAGAR VOTACOES para confirmar").fill("APAGAR VOTACOES");
-  await pagina.getByRole("button", { name: "Apagar definitivamente" }).click();
-  await expect(pagina.getByRole("dialog")).toHaveCount(0);
-  await expect(pagina.locator(".indicadores strong")).toHaveText(["4", "0", "0"]);
-  for (const raiz of ["votos", "rankings", "resumos", "agregacoes"]) {
-    assert.equal(await db(`${raiz}/amostratec`, undefined, "GET"), null);
-    assert.ok(await db(`${raiz}/anterior`, undefined, "GET"));
-  }
-  await abrirLimpeza();
-  await pagina.getByLabel("Votações a apagar").selectOption("todas");
-  await pagina.getByRole("dialog").getByRole("checkbox").check();
-  await pagina.getByRole("button", { name: "Continuar para segunda verificação" }).click();
-  await pagina.getByLabel("Digite APAGAR VOTACOES para confirmar").fill("APAGAR VOTACOES");
-  await pagina.getByRole("button", { name: "Apagar definitivamente" }).click();
-  await expect(pagina.getByRole("dialog")).toHaveCount(0);
-  for (const raiz of ["votos", "rankings", "resumos", "agregacoes"]) assert.equal(await db(raiz, undefined, "GET"), null);
-  assert.deepEqual(await db("usuarios", undefined, "GET"), usuariosAntes);
-  assert.deepEqual(await db("equipes", undefined, "GET"), projetosAntes);
-  assert.deepEqual(await db("auditoria/teste-limpeza", undefined, "GET"), { operacao: "preservar" });
-  console.log("Limpeza com duas verificações: edição atual e todas as edições aprovadas; usuários, projetos e auditoria preservados.");
   assert.deepEqual(proibidas, []);
   assert.deepEqual(erros, []);
   console.log(

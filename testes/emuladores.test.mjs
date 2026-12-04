@@ -626,39 +626,15 @@ test(
         );
       },
     );
-    await t.test("limpeza administrativa: exclusão atômica, escopo e preservação de cadastros", async () => {
+    await t.test("administrador não pode apagar votos mesmo com votação pausada", async () => {
       await resetar();
       await sucesso(await enviar());
-      for (const raiz of ["rankings", "resumos", "agregacoes"]) {
-        await alterar(raiz, { amostratec: { total: 1 }, anterior: { total: 2 } });
-      }
-      await alterar("votos/anterior", { pessoa: { categoria: { legado: true } } });
-      await alterar("auditoria", { registro: { operacao: "historico" } });
-      const atual = Object.fromEntries(["votos", "rankings", "resumos", "agregacoes"].map(raiz => [`${raiz}/amostratec`, null]));
-      const todas = { votos: null, rankings: null, resumos: null, agregacoes: null };
-      const limpar = (body, token) => db("", { method: "PATCH", body, token });
-      await recusa(await limpar(atual, admin.idToken));
       await alterar("configuracoes/amostratec/votacao/situacao", "pausado");
-      for (const token of [undefined, publico.idToken, professor.idToken]) {
-        await recusa(await limpar(atual, token));
-        await recusa(await limpar(todas, token));
+      for (const caminho of ["votos", "votos/amostratec", `votos/amostratec/${publico.localId}/categoria`, "rankings", "resumos", "agregacoes"]) {
+        await recusa(await db(caminho, { method: "DELETE", token: admin.idToken }));
       }
-      await alterar(`usuarios/${admin.localId}/ativo`, false);
-      await recusa(await limpar(atual, admin.idToken));
-      await alterar(`usuarios/${admin.localId}/ativo`, true);
-      await recusa(await limpar({ ...atual, equipes: null }, admin.idToken));
-      assert.ok((await (await db("votos/amostratec", { operador: true })).json()));
-      await sucesso(await limpar(atual, admin.idToken));
-      for (const raiz of ["votos", "rankings", "resumos", "agregacoes"]) {
-        assert.equal(await (await db(`${raiz}/amostratec`, { operador: true })).json(), null);
-        assert.ok(await (await db(`${raiz}/anterior`, { operador: true })).json());
-      }
-      await sucesso(await limpar(todas, admin.idToken));
-      for (const raiz of Object.keys(todas)) assert.equal(await (await db(raiz, { operador: true })).json(), null);
-      for (const raiz of ["usuarios", "equipes", "categorias", "configuracoes", "auditoria", "predios", "cursos", "turnos"]) {
-        assert.ok(await (await db(raiz, { operador: true })).json(), `${raiz} deve ser preservado`);
-      }
-      await recusa(await db("votos/amostratec/pessoa/categoria", { method: "PUT", body: { forjado: true }, token: admin.idToken }));
+      await recusa(await db("", { method: "PATCH", token: admin.idToken, body: { votos: null, rankings: null, resumos: null, agregacoes: null } }));
+      assert.ok(await (await db("votos/amostratec", { operador: true })).json());
     });
   },
 );

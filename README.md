@@ -108,9 +108,8 @@ Esse comando publica `database.rules.json` e `frontend/dist`. Não publica Funct
 7. Dashboard: confira pessoas distintas, votos, perfis separados, categoria, empate e percentuais; o filtro de prédio não altera a classificação oficial. Exportar resultados usa os mesmos votos do painel, sem UIDs ou e-mails.
 8. Organização → dois QR Codes gerados localmente pela biblioteca `qrcode`, com download PNG. Confirme seus destinos após o deploy: `https://mostratec-d6243.web.app/?predio=mecatronica` e `https://mostratec-d6243.web.app/?predio=automotiva`. O contexto sobrevive ao login.
 9. Todas as etapas públicas têm **Voltar** antes do conteúdo. O retorno entre etapas preserva sessão e votos; somente voltar das instruções ao login encerra a sessão.
-10. Dashboard → Votação → **Apagar votações e resultados**: exige votação pausada ou encerrada, revisão do escopo (edição atual ou todas), ciência dos efeitos e uma segunda verificação digitando `APAGAR VOTACOES`. A limpeza atômica remove votos e resultados, preserva usuários, projetos, equipes e auditoria, e mantém a votação fechada. É permanente; após reabrir a votação os usuários poderão votar novamente. Depende das novas regras publicadas no Firebase. Nenhum deploy é feito automaticamente.
 
-Validação de proporções, navegação e limpeza: [relatório](documentacao/proporcoes-e-limpeza.txt) e [capturas desktop/mobile](documentacao/capturas-proporcoes/).
+Validação de proporções e navegação: [relatório](documentacao/proporcoes-e-limpeza.txt) e [capturas desktop/mobile](documentacao/capturas-proporcoes/).
 
 ## Operação com orçamento zero
 

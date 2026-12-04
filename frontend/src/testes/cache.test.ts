@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { consultar, invalidar, limparCache, requisitar } from "../servicos/rest";
+import { consultar, invalidar, limparCache } from "../servicos/rest";
 const conta = vi.hoisted(() => ({
   currentUser: { uid: "a", getIdToken: async () => "token-demo" } as {
     uid: string;
@@ -19,13 +19,6 @@ beforeEach(() => {
   );
 });
 afterEach(() => vi.unstubAllGlobals());
-it("aceita apenas o PATCH de limpeza nas quatro raízes permitidas", async () => {
-  await requisitar("", "PATCH", { votos: null, rankings: null, resumos: null, agregacoes: null });
-  expect(fetch).toHaveBeenCalledTimes(1);
-  await expect(requisitar("", "PATCH", { votos: null, rankings: null, resumos: null, usuarios: null })).rejects.toThrow("Caminho inválido");
-  await expect(requisitar("", "DELETE")).rejects.toThrow("Caminho inválido");
-  expect(fetch).toHaveBeenCalledTimes(1);
-});
 it("deduplica GETs, usa cache e invalida especificamente", async () => {
   await Promise.all([consultar("equipes"), consultar("equipes")]);
   expect(fetch).toHaveBeenCalledTimes(1);
