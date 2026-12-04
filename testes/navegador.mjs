@@ -190,14 +190,19 @@ try {
   async function login(p, c, rota = "/") {
     await p.goto(origem + rota);
     if (c === administrador) {
-      await p.screenshot({ path: "test-results/login-desktop.png", fullPage: true });
+      await p.screenshot({ path: "test-results/login-desktop.png", fullPage: true, animations: "disabled" });
       await p.setViewportSize({ width: 390, height: 844 });
-      await p.screenshot({ path: "test-results/login-mobile.png", fullPage: true });
+      await p.screenshot({ path: "test-results/login-mobile.png", fullPage: true, animations: "disabled" });
       await p.setViewportSize({ width: 1280, height: 900 });
     }
     await p.getByLabel("E-mail", { exact: true }).fill(c.email);
     await p.getByLabel("Senha", { exact: true }).fill(senha);
     await p.getByRole("button", { name: "Entrar", exact: true }).click();
+    if (c !== administrador) {
+      await expect(p.getByRole("heading", { name: "Como funciona a votação?" })).toBeVisible();
+      await p.screenshot({ path: "test-results/instrucoes.png", fullPage: true, animations: "disabled" });
+      await p.getByRole("button", { name: /(?:Começar|Continuar) votação/ }).click();
+    }
   }
   await login(pagina, administrador);
   await expect(
@@ -210,7 +215,7 @@ try {
   ]);
   await pagina.screenshot({
     path: "test-results/dashboard-vazio.png",
-    fullPage: true,
+    fullPage: true, animations: "disabled",
   });
   console.log("Dashboard vazio aprovado.");
   await pagina.getByRole("link", { name: "Organização", exact: true }).click();
@@ -218,7 +223,7 @@ try {
   await expect(pagina.locator(".organizacao-predios .skeleton")).toHaveCount(0);
   await pagina.screenshot({
     path: "test-results/organizacao-desktop.png",
-    fullPage: true,
+    fullPage: true, animations: "disabled",
   });
   for (const largura of [320, 390, 1440]) {
     await pagina.setViewportSize({ width: largura, height: 900 });
@@ -232,14 +237,14 @@ try {
   await pagina.setViewportSize({ width: 390, height: 844 });
   await pagina.screenshot({
     path: "test-results/organizacao-mobile.png",
-    fullPage: true,
+    fullPage: true, animations: "disabled",
   });
   await pagina.setViewportSize({ width: 1280, height: 900 });
   await pagina
     .getByRole("button", { name: "QR Codes dos prédios", exact: true })
     .click();
   await expect(pagina.locator(".codigo-predio img")).toHaveCount(2);
-  await pagina.screenshot({ path: "test-results/qr-codes.png", fullPage: true });
+  await pagina.screenshot({ path: "test-results/qr-codes.png", fullPage: true, animations: "disabled" });
   await pagina.getByRole("button", { name: "Fechar", exact: true }).click();
   await expect(pagina.getByRole("dialog")).toHaveCount(0);
   const cursoNoite = pagina.getByRole("checkbox", {
@@ -258,7 +263,7 @@ try {
   );
   await pagina.getByRole("link", { name: "Equipes", exact: true }).click();
   await pagina.getByRole("button", { name: "Adicionar equipe" }).click();
-  await pagina.screenshot({ path: "test-results/cadastro-equipe.png", fullPage: true });
+  await pagina.screenshot({ path: "test-results/cadastro-equipe.png", fullPage: true, animations: "disabled" });
   await pagina
     .getByLabel("Nome do projeto", { exact: true })
     .fill("Projeto com fotografia");
@@ -301,7 +306,7 @@ try {
   await pagina.getByRole("button", { name: "Salvar equipe" }).click();
   await expect(pagina.getByText("Equipe salva com sucesso.")).toBeVisible();
   await expect(pagina.getByAltText("Projeto com fotografia")).toBeVisible();
-  await pagina.screenshot({ path: "test-results/equipes-desktop.png", fullPage: true });
+  await pagina.screenshot({ path: "test-results/equipes-desktop.png", fullPage: true, animations: "disabled" });
   const equipes = await db("equipes", undefined, "GET"),
     id = Object.keys(equipes)[0];
   const foto = await db(`imagens/${id}`, undefined, "GET");
@@ -398,15 +403,17 @@ try {
   await expect(
     eleitor.getByRole("heading", { name: "Selecione o turno e o curso" }),
   ).toBeVisible();
-  await eleitor.screenshot({ path: "test-results/turno-curso.png", fullPage: true });
+  await eleitor.screenshot({ path: "test-results/turno-curso.png", fullPage: true, animations: "disabled" });
   await eleitor.getByRole("link", { name: "Prédios", exact: true }).click();
-  await eleitor.screenshot({ path: "test-results/predios.png", fullPage: true });
+  await eleitor.screenshot({ path: "test-results/predios.png", fullPage: true, animations: "disabled" });
   await eleitor.getByRole("link", { name: /Mecatrônica/ }).click();
   await eleitor.getByRole("link", { name: /Mecânica/ }).click();
   await expect(eleitor.getByAltText("Projeto atualizado")).toBeVisible();
   const ampliarFoto = eleitor.getByRole("button", { name: "Ampliar fotografia de Projeto atualizado", exact: true });
   await ampliarFoto.click();
   await expect(eleitor.getByRole("dialog", { name: "Projeto atualizado", exact: true })).toBeVisible();
+  await eleitor.screenshot({ path: "test-results/detalhes-mobile.png", fullPage: true, animations: "disabled" });
+  assert.equal(await eleitor.evaluate(() => document.body.style.overflow), "hidden");
   await eleitor.keyboard.press("Escape");
   await expect(eleitor.getByRole("dialog")).toHaveCount(0);
   await expect(ampliarFoto).toBeFocused();
@@ -416,12 +423,19 @@ try {
     return img.getBoundingClientRect().height;
   });
   assert.ok(alturaFoto > 0, "A fotografia deve continuar visível depois de fechar a ampliação.");
-  await eleitor.screenshot({ path: "test-results/projetos-mobile.png", fullPage: true });
+  await eleitor.screenshot({ path: "test-results/projetos-mobile.png", fullPage: true, animations: "disabled" });
   await eleitor.setViewportSize({ width: 1280, height: 900 });
-  await eleitor.screenshot({ path: "test-results/projetos-desktop.png", fullPage: true });
+  await eleitor.screenshot({ path: "test-results/projetos-desktop.png", fullPage: true, animations: "disabled" });
   await eleitor.setViewportSize({ width: 390, height: 844 });
-  await eleitor.getByRole("button", { name: "Votar neste projeto", exact: true }).click();
-  await eleitor.screenshot({ path: "test-results/confirmacao-voto.png", fullPage: true });
+  await eleitor.getByRole("button", { name: /Ver detalhes do projeto/ }).click();
+  await eleitor.mouse.click(2, 2);
+  await expect(eleitor.getByRole("dialog")).toHaveCount(0);
+  await eleitor.getByRole("button", { name: /Ver detalhes do projeto/ }).click();
+  await eleitor.getByRole("button", { name: "Fechar", exact: true }).click();
+  await expect(eleitor.getByRole("dialog")).toHaveCount(0);
+  await eleitor.getByRole("button", { name: /Ver detalhes do projeto/ }).click();
+  await eleitor.getByRole("dialog").getByRole("button", { name: "Votar neste projeto", exact: true }).click();
+  await eleitor.screenshot({ path: "test-results/confirmacao-voto.png", fullPage: true, animations: "disabled" });
   await eleitor.getByRole("button", { name: "Cancelar", exact: true }).click();
   await eleitor.getByRole("button", { name: "Votar neste projeto", exact: true }).click();
   await eleitor.getByRole("button", { name: "Confirmar voto", exact: true }).click();
@@ -429,7 +443,11 @@ try {
   const persistido = await db(`votos/amostratec/${publico.localId}/amostratec_mecanica_tarde`, undefined, "GET");
   assert.equal(persistido.equipeId, id);
   assert.equal(typeof persistido.registradoEm, "number");
-  await eleitor.screenshot({ path: "test-results/voto-sucesso.png", fullPage: true });
+  await expect(eleitor.getByRole("dialog", { name: "Votação concluída!" })).toBeVisible();
+  await eleitor.screenshot({ path: "test-results/conclusao.png", fullPage: true, animations: "disabled" });
+  await eleitor.getByRole("button", { name: "Fechar", exact: true }).click();
+  await expect(eleitor.getByText("Todos os votos registrados ✓")).toBeVisible();
+  await eleitor.screenshot({ path: "test-results/voto-sucesso.png", fullPage: true, animations: "disabled" });
   await expect(
     eleitor.getByRole("button", { name: "Voto confirmado" }),
   ).toBeDisabled();
@@ -449,18 +467,10 @@ try {
   await eleitor.setViewportSize({ width: 390, height: 844 });
   await eleitor.screenshot({
     path: "test-results/votacao-celular.png",
-    fullPage: true,
+    fullPage: true, animations: "disabled",
   });
-  assert.equal(
-    socketsPublicos.length,
-    0,
-    "Visitante não deve abrir WebSocket do RTDB.",
-  );
-  assert.deepEqual(
-    transportesPublicos,
-    [],
-    "Visitantes usam somente requisições JSON pontuais, sem long polling.",
-  );
+  assert.ok(socketsPublicos.length <= 2, "Uma conexão compartilhada, com reconexão após reload.");
+  assert.ok(transportesPublicos.every(caminho => ["/.lp", "/.ws"].includes(caminho)), "Somente transportes RTDB esperados.");
   await pagina.setViewportSize({ width: 1280, height: 900 });
   await pagina.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(pagina.locator(".indicadores strong")).toHaveText([
@@ -474,10 +484,10 @@ try {
   assert.equal(download.suggestedFilename(), "amostratec-resultados.csv");
   await pagina.screenshot({
     path: "test-results/dashboard-desktop.png",
-    fullPage: true,
+    fullPage: true, animations: "disabled",
   });
   await pagina.setViewportSize({ width: 390, height: 844 });
-  await pagina.screenshot({ path: "test-results/dashboard-mobile.png", fullPage: true });
+  await pagina.screenshot({ path: "test-results/dashboard-mobile.png", fullPage: true, animations: "disabled" });
   const novo = await conta("novo-perfil-visual");
   const contextoNovo = await navegador.newContext();
   const novoVisitante = await contextoNovo.newPage();
@@ -501,6 +511,8 @@ try {
   await popupGoogle.locator("#email-input").fill("google-navegador@example.test");
   await popupGoogle.locator("#display-name-input").fill("Visitante Google simulado");
   await popupGoogle.getByRole("button", { name: /Sign in/i }).click();
+  await expect(visitanteGoogle.getByRole("heading", { name: "Como funciona a votação?" })).toBeVisible();
+  await visitanteGoogle.getByRole("button", { name: /Começar votação/ }).click();
   await expect(visitanteGoogle.getByRole("heading", { name: "Selecione o prédio" })).toBeVisible();
   await visitanteGoogle.getByRole("link", { name: /Mecatrônica/ }).click();
   await visitanteGoogle.getByRole("link", { name: /Mecânica/ }).click();
@@ -510,14 +522,43 @@ try {
   const votosGoogle = await db("votos/amostratec", undefined, "GET");
   assert.equal(Object.keys(votosGoogle).length, 2);
   await expect(pagina.locator(".indicadores strong")).toHaveText(["2", "2", "2"]);
+  // Progresso é confirmado pelo banco e recalculado sem F5.
+  await eleitor.goto(origem + "/?predio=automotiva");
+  await expect(eleitor.getByRole("heading", { name: "Selecione o turno e o curso" })).toBeVisible();
+  await expect(eleitor.getByText("Automotiva", { exact: true })).toBeVisible();
+  await eleitor.reload();
+  await expect(eleitor.getByRole("heading", { name: "Selecione o turno e o curso" })).toBeVisible();
+  await eleitor.getByRole("link", { name: "Prédios", exact: true }).click();
+  await expect(eleitor.getByText("Todos os votos registrados ✓")).toBeVisible();
+  const catNoite = "amostratec_mecanica_noite";
+  await db(`categorias/${catNoite}`, { id: catNoite, eventoId: "amostratec", cursoId: "mecanica", turnoId: "noite", ativa: true, obrigatoria: false });
+  await db("configuracoes/amostratec/categoriasPorCursoTurno/mecanica_noite", catNoite);
+  await db(`configuracoes/amostratec/associacoes/automotiva/${catNoite}`, true);
+  await expect(eleitor.getByText("Todos os votos registrados ✓")).toBeVisible();
+  await db("equipes/projeto-noite", { id: "projeto-noite", eventoId: "amostratec", categoriaId: catNoite, predioId: "automotiva", ativa: true, nomeProjeto: "Projeto da noite", descricao: "Nova categoria durante a mostra", fotoUrl: "", criadoEm: 1, atualizadoEm: 1 });
+  await expect(eleitor.getByText("1 de 2 votos registrados")).toBeVisible();
+  await db(`configuracoes/amostratec/associacoes/mecatronica/${catNoite}`, true);
+  await db("equipes/projeto-noite-2", { id: "projeto-noite-2", eventoId: "amostratec", categoriaId: catNoite, predioId: "mecatronica", ativa: true, nomeProjeto: "Mesmo curso nos dois prédios", descricao: "Categoria única", fotoUrl: "", criadoEm: 1, atualizadoEm: 1 });
+  await expect(eleitor.getByText("1 de 2 votos registrados")).toBeVisible();
+  await eleitor.getByRole("button", { name: "Sair", exact: true }).click();
+  await login(eleitor, publico, "/?predio=automotiva");
+  await expect(eleitor.getByText("1 de 2 votos registrados")).toBeVisible();
+  await eleitor.getByRole("button", { name: "Noite", exact: true }).click();
+  await eleitor.getByRole("link", { name: /Mecânica/ }).click();
+  await eleitor.getByRole("button", { name: "Votar neste projeto", exact: true }).click();
+  await eleitor.getByRole("button", { name: "Confirmar voto", exact: true }).click();
+  await expect(eleitor.getByRole("dialog", { name: "Votação concluída!" })).toBeVisible();
+  await eleitor.getByRole("button", { name: "Revisar os projetos" }).click();
+  await expect(eleitor.getByText("Todos os votos registrados ✓")).toBeVisible();
+  console.log("QR Automotiva, reload, logout, retomada, categoria vazia, nova equipe e categoria compartilhada aprovados.");
   assert.deepEqual(proibidas, []);
   assert.deepEqual(erros, []);
   console.log(
-    "Navegador Edge: login, Google simulado por popup e perfil novo, dashboard vazio, 2 QR Codes, cadastro/foto 1200x675, edição, voto persistido, recarregamento, ranking, CSV e larguras 320–1280 px aprovados. Visitante: zero WebSockets e zero chamadas Functions/Storage.",
+    "Navegador Edge: login, Google simulado por popup e perfil novo, dashboard vazio, 2 QR Codes, cadastro/foto 1200x675, edição, voto persistido, recarregamento, ranking, CSV e larguras 320–1280 px aprovados. Visitante: conexão RTDB compartilhada para progresso e zero chamadas Functions/Storage.",
   );
 } catch (erro) {
   await pagina
-    ?.screenshot({ path: "test-results/falha.png", fullPage: true })
+    ?.screenshot({ path: "test-results/falha.png", fullPage: true, animations: "disabled" })
     .catch(() => {});
   console.error(
     await pagina

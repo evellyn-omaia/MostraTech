@@ -125,6 +125,7 @@ function mostraComProjetos() {
     ],
     configuracao: {
       associacoes: { mecatronica: { tarde: true, noite: true } },
+      categoriasPorCursoTurno: { mecanica_tarde: "tarde", mecanica_noite: "noite" },
     },
     votacao: {
       situacao: "aberto" as const,
@@ -139,6 +140,7 @@ function mostrar(ui: React.ReactNode, rota = "/") {
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  sessionStorage.setItem("instrucoes:visitante:sessao", "sim");
   vi.mocked(useMostra).mockReturnValue(mostraVazia());
   vi.mocked(useSessao).mockReturnValue({
     conta: { uid: "visitante" } as ReturnType<typeof useSessao>["conta"],
@@ -466,4 +468,36 @@ it("dashboard encerra carregamento quando os dados nunca chegaram e houve falha"
   expect([...tela.container.querySelectorAll(".indicadores strong")].map(e => e.textContent)).toEqual(["—", "—", "—"]);
   expect(screen.queryByText("Carregando resultados…")).toBeNull();
   expect(screen.getByText("Controle da votação indisponível. Tente novamente.")).toBeTruthy();
+});
+
+describe("Instruções e detalhes", () => {
+  it("orienta cada novo login e preserva o prédio do QR", () => {
+    sessionStorage.clear();
+    mostrar(<FluxoVotacao />, "/?predio=automotiva");
+    expect(screen.getByRole("heading", { name: "Como funciona a votação?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Começar votação/ }));
+    expect(screen.getByRole("heading", { name: "Selecione o turno e o curso" })).toBeTruthy();
+    expect(screen.getByText("Automotiva")).toBeTruthy();
+  });
+  it("abre detalhes sem registrar voto e restaura a rolagem ao fechar", () => {
+    vi.mocked(useMostra).mockReturnValue(mostraComProjetos());
+    mostrar(<FluxoVotacao />, "/equipes?predio=mecatronica&categoria=tarde");
+    fireEvent.click(screen.getAllByRole("button", { name: /Ver detalhes do projeto/ })[0]);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(document.body.style.overflow).toBe("hidden");
+    expect(executar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.body.style.overflow).toBe("");
+  });
+});
+
+it("atualiza progresso com dados confirmados e mantém a escolha após retornar", () => {
+  vi.mocked(useMostra).mockReturnValue(mostraComProjetos());
+  const tela = mostrar(<FluxoVotacao />, "/predios");
+  expect(screen.getByText("0 de 2 votos registrados")).toBeTruthy();
+  vi.mocked(useRegistro).mockReturnValue({ dados: { tarde: { equipeId: "smart" } }, erro: "", carregando: false, atualizando: false, confirmado: true });
+  tela.rerender(<MemoryRouter initialEntries={["/predios"]}><FluxoVotacao /></MemoryRouter>);
+  expect(screen.getByText("1 de 2 votos registrados")).toBeTruthy();
+  expect(screen.getByText("Falta 1 voto para concluir.")).toBeTruthy();
 });

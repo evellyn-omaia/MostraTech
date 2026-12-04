@@ -39,7 +39,7 @@ assert.equal(await new Promise(r=>build.on("exit",r)),0);
 const vite = spawn(process.execPath,["frontend/node_modules/vite/bin/vite.js","preview","frontend","--outDir",dist,"--host","127.0.0.1","--port","5183","--strictPort"],{env,stdio:"ignore",windowsHide:true});
 let navegador;
 const resultados=[];
-async function login(p,c=admin) { await p.getByLabel("E-mail",{exact:true}).fill(c.email); await p.getByLabel("Senha",{exact:true}).fill(senha); const t=performance.now(); await p.getByRole("button",{name:"Entrar",exact:true}).click(); await expect(p.getByRole("heading",{name:c===admin?"Dashboard":"Selecione o prédio",exact:true})).toBeVisible(); return Math.round(performance.now()-t); }
+async function login(p,c=admin) { await p.getByLabel("E-mail",{exact:true}).fill(c.email); await p.getByLabel("Senha",{exact:true}).fill(senha); const t=performance.now(); await p.getByRole("button",{name:"Entrar",exact:true}).click(); if(c!==admin) { await expect(p.getByRole("heading",{name:"Como funciona a votação?",exact:true})).toBeVisible(); await p.getByRole("button",{name:/(?:Começar|Continuar) votação/}).click(); } await expect(p.getByRole("heading",{name:c===admin?"Dashboard":"Selecione o prédio",exact:true})).toBeVisible(); return Math.round(performance.now()-t); }
 async function conferir(p) {
   await expect(p.locator(".indicadores strong")).toHaveText(["1","1","1"],{timeout:12000});
   await expect(p.locator(".resumo-votacao .situacao")).toHaveText("Aberta");
