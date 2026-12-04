@@ -1244,3 +1244,109 @@ body:has(.pagina-login) #root { min-height: 100dvh; display: grid; place-items: 
 @keyframes abrir-projeto { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 @media (max-width: 600px) { .progresso-votacao > div span { margin-left: 0; width: 100%; } .turno { padding: 18px; } .passos-votacao li { padding: 16px; } }
 @media (prefers-reduced-motion: reduce) { .progresso-votacao *, .card-projeto, .turno, .modal:has(.detalhes-projeto), .modal:has(.icone-conclusao), .icone-conclusao { transition: none; animation: none; } }
+
+/* Proporções compactas, preservando cores, tipografia e efeitos existentes. */
+body:has(.pagina-login) #root { padding: clamp(12px, 2dvh, 20px) 16px; }
+.pagina-login { width: min(100%, 370px); gap: clamp(10px, 2dvh, 16px); }
+.pagina-login .nome-aplicacao { font-size: clamp(52px, 7vw, 64px); }
+.pagina-login .marca-login > img { width: 205px; max-height: 70px; }
+.pagina-login .cartao-login { padding: 18px 22px; }
+.pagina-login .simbolo-acesso { width: 44px; height: 44px; margin-bottom: 6px; }
+.pagina-login .corpo-login h1 { font-size: 21px; margin-bottom: 5px; }
+.pagina-login .descricao-login { margin-bottom: 14px; }
+.pagina-login form { gap: 9px; }
+.pagina-login label { font-size: 14px; }
+.pagina-login .links-login { gap: 6px; }
+.pagina-login .links-login .botao-texto { min-height: 44px; }
+.pagina-login::after { margin-top: 0; }
+.publica .cabecalho { min-height: 62px; padding: 9px clamp(16px, 3vw, 48px); }
+.publica .marca .nome-aplicacao { font-size: 28px; }
+.publica .marca > img { width: 100px; max-height: 36px; }
+.publica .pagina-publica { width: min(1040px, calc(100% - 40px)); padding: 18px 0 30px; }
+.publica .pagina-publica > h1 { font-size: clamp(24px, 3vw, 36px); letter-spacing: -.8px; margin-bottom: 9px; }
+.publica .pagina-publica > .sobretitulo { font-size: 12px; margin-bottom: 8px; }
+.publica .pagina-publica > .contexto { font-size: 14px; margin-bottom: 18px; }
+.navegacao-voltar { margin: 0 0 8px; }
+.navegacao-voltar .voltar { display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; min-height: 44px; margin: 0; padding: 0 8px 0 0; background: transparent; color: #0050b3; font-size: 14px; font-weight: 500; }
+.navegacao-voltar .voltar:hover { color: #003478; text-decoration: underline; }
+.progresso-votacao { padding: 10px 14px; margin-bottom: 16px; border-radius: 14px; }
+.progresso-votacao > div { gap: 7px; font-size: 13px; }
+.progresso-votacao progress { height: 5px; margin: 7px 0 5px; }
+.progresso-votacao small { font-size: 12px; }
+.publica .lista-predios { gap: 16px; margin-top: 20px; }
+.opcao-predio { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 6px 14px; padding: 20px; border-radius: 20px; }
+.opcao-predio .icone-predio { grid-row: 1 / 4; width: 46px; height: 46px; margin: 0; border-radius: 13px; }
+.opcao-predio .icone-predio svg { width: 24px; height: 24px; }
+.opcao-predio > strong { font-size: 21px; margin: 0; }
+.opcao-predio .descricao-predio { margin: 0; font-size: 14px; line-height: 1.45; }
+.opcao-predio .progresso-local { margin: 0; font-size: 12px; }
+.opcao-predio .acao-predio { grid-column: 1 / -1; margin-top: 8px; padding: 10px 14px; min-height: 44px; }
+.passos-votacao { gap: 9px; margin: 16px 0; }
+.passos-votacao li { gap: 12px; padding: 12px 16px; border-radius: 18px; }
+.passos-votacao svg { width: 20px; height: 20px; }
+.passos-votacao h2 { font-size: 16px; margin: 0 0 4px; }
+.passos-votacao p { line-height: 1.45; }
+.acordeoes { margin-top: 18px; gap: 12px; }
+.turno { min-height: 68px; padding: 16px 20px; gap: 12px; }
+.lista-cursos { padding: 4px 12px 12px; }
+.opcao-curso { min-height: 58px; padding: 10px 12px; }
+.publica .pagina-publica:has(.projetos) > h1 { font-size: clamp(23px, 2.6vw, 32px); }
+.sucesso-voto { padding: 10px 12px; margin: 12px 0; font-size: 13px; }
+.corpo-projeto { padding: 16px; }
+.corpo-projeto h2 { font-size: 18px; margin-bottom: 8px; }
+.corpo-projeto p { font-size: 14px; line-height: 1.5; margin-bottom: 12px; }
+.informacoes-projeto small { margin-bottom: 12px; }
+.projetos { gap: 18px; }
+.card-projeto > .foto-projeto { aspect-ratio: 16 / 10; }
+.modal { width: min(490px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 18px; overflow: auto; overscroll-behavior: contain; }
+.modal:has(.detalhes-projeto) { width: min(680px, calc(100vw - 24px)); max-width: 680px; }
+.titulo-modal { position: sticky; top: -18px; z-index: 2; background: #fff; padding: 8px 0 10px; margin: -8px 0 14px; }
+.titulo-modal h2 { font-size: 19px; min-width: 0; }
+.titulo-modal .icone { flex-shrink: 0; width: 44px; min-height: 44px; }
+.detalhes-projeto .foto-projeto { max-height: 38dvh; }
+.detalhes-projeto > button { position: sticky; bottom: 0; }
+.acoes-modal { position: sticky; bottom: -18px; background: #fff; margin-top: 12px; padding: 12px 0 8px; }
+.resumo-escolha { padding: 10px; margin-bottom: 12px; gap: 12px; }
+.administrativa .cabecalho { min-height: 60px; padding-top: 10px; padding-bottom: 10px; }
+.administrativa .pagina-admin { padding: 20px; min-height: 0; }
+.administrativa h1 { font-size: clamp(22px, 2.5vw, 26px); }
+.indicadores { gap: 12px; }
+.indicadores article { padding: 15px; }
+.indicadores strong { font-size: 27px; }
+.painel, .ranking { padding: 14px; }
+.equipe-admin { padding: 12px; gap: 12px; }
+.predio-organizacao { padding: 0 16px 12px; }
+.predio-organizacao h2 { margin: 0 -16px 8px; padding: 14px 16px; font-size: 17px; }
+@media (min-width: 900px) {
+  .publica .pagina-publica.instrucoes { max-width: 760px; }
+  .publica .pagina-publica:has(.lista-predios), .publica .pagina-publica:has(.acordeoes) { max-width: 920px; }
+}
+@media (max-width: 700px) {
+  .publica .pagina-publica { width: calc(100% - 32px); padding-top: 10px; }
+  .publica .lista-predios { gap: 12px; margin-top: 16px; }
+  .opcao-predio { padding: 16px; gap: 5px 12px; }
+  .opcao-predio > strong { font-size: 20px; }
+  .progresso-votacao > div span { width: auto; margin-left: auto; }
+  .progresso-votacao { padding: 9px 12px; margin-bottom: 14px; }
+  .publica .cabecalho { padding-left: 16px; padding-right: 16px; }
+  .publica .identificacao-conta { max-width: 130px; }
+  .administrativa .pagina-admin { padding: 14px; }
+}
+@media (max-width: 359px) {
+  .progresso-votacao > div span { margin-left: 0; }
+  .pagina-login .cartao-login { padding: 16px; }
+  .pagina-login .links-login { flex-wrap: wrap; }
+  .publica .identificacao-conta { max-width: 110px; }
+}
+@media (max-width: 899px) {
+  .administrativa .pagina-admin { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+@media (max-height: 650px) {
+  .pagina-login { gap: 8px; }
+  .pagina-login .nome-aplicacao { font-size: 52px; }
+  .pagina-login .marca-login > img { width: 180px; max-height: 56px; }
+  .pagina-login .simbolo-acesso { width: 38px; height: 38px; }
+}
+.limpeza-votacao { display: grid; justify-items: start; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
+.limpeza-votacao > small { color: #64748b; font-size: 12px; }
+.limpeza-votacao > .destrutivo { text-align: left; }

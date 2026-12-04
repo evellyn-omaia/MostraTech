@@ -6,9 +6,9 @@ import {
   Routes,
   useSearchParams,
   useNavigate,
+  useLocation,
 } from "react-router-dom";
 import {
-  ArrowLeft,
   ArrowRight,
   Car,
   Check,
@@ -30,6 +30,9 @@ import { votacaoAberta } from "../contratos/mostra";
 import { ProgressoVotacao } from "./ProgressoVotacao";
 import { categoriasElegiveis } from "./progresso";
 import { agoraServidor } from "../servicos/rest";
+import { signOut } from "firebase/auth";
+import { autenticacao } from "../configuracoes/firebase";
+import { Voltar } from "../componentes/Voltar";
 const instrucoes = [
   { icone: MapPin, titulo: "Explore os projetos", texto: "Visite os prédios e conheça os projetos desenvolvidos pelos alunos." },
   { icone: Vote, titulo: "Vote em cada categoria", texto: "Você deverá votar em uma equipe de cada curso e de cada turno participante da mostra." },
@@ -40,6 +43,7 @@ const instrucoes = [
 export default function FluxoVotacao() {
   const mostra = useMostra();
   const navegar = useNavigate();
+  const { pathname } = useLocation();
   const { conta } = useSessao();
   const chaveInstrucoes = `instrucoes:${conta?.uid}:${conta?.metadata?.lastSignInTime || "sessao"}`;
   const [instruido, definirInstruido] = useState(() => sessionStorage.getItem(chaveInstrucoes) === "sim");
@@ -51,7 +55,8 @@ export default function FluxoVotacao() {
   const categoriaId = parametros.get("categoria") || "";
   const predio = mostra.predios.find((p) => p.id === predioId);
   const categoria = mostra.categorias.find((c) => c.id === categoriaId);
-  const [turnoAberto, definirTurnoAberto] = useState("tarde");
+  const [turnoEscolhido, definirTurnoAberto] = useState<string | null>(null);
+  const turnoAberto = turnoEscolhido ?? categoria?.turnoId ?? "tarde";
   const [selecionada, definirSelecionada] = useState<Equipe | null>(null);
   const [ocupado, definirOcupado] = useState(false);
   const [aviso, definirAviso] = useState("");
@@ -111,7 +116,8 @@ export default function FluxoVotacao() {
     }
   }
   if (mostra.carregando) return null;
-  if (!instruido) return <main className="pagina-publica instrucoes">
+  if (!instruido || pathname === "/instrucoes") return <main className="pagina-publica instrucoes">
+    <Voltar destino="o login" acao={() => { signOut(autenticacao).catch(erro => definirAviso(mensagem(erro))); }} />
     <p className="sobretitulo">AmostraTec · Mostra Técnica do SENAI</p>
     <h1>Como funciona a votação?</h1>
     <p className="contexto">Conheça os projetos e escolha suas equipes favoritas!</p>
@@ -123,9 +129,14 @@ export default function FluxoVotacao() {
       navegar(predio ? "/categorias" + contexto() : "/predios", { replace: true });
     }}>{Object.keys(votos.dados || {}).length ? "Continuar votação" : "Começar votação"} <ArrowRight size={18} /></button>
     {votos.erro && <Aviso erro>{votos.erro}</Aviso>}
+    {aviso && <Aviso erro>{aviso}</Aviso>}
   </main>;
   return (
     <main className="pagina-publica">
+      <Voltar
+        destino={pathname === "/equipes" ? "turno e curso" : pathname === "/categorias" ? "prédios" : "instruções"}
+        to={pathname === "/equipes" ? "/categorias" + contexto(categoriaId) : pathname === "/categorias" ? "/predios" + contexto() : "/instrucoes" + contexto()}
+      />
       <ProgressoVotacao total={elegiveis.length} concluidas={concluidas} carregando={votos.carregando} erro={votos.erro} />
       {votos.erro && <Aviso erro>{votos.erro}</Aviso>}
       {aviso && !selecionada && <Aviso>{aviso}</Aviso>}
@@ -158,7 +169,6 @@ export default function FluxoVotacao() {
                     ) : (
                       <Cog size={21} />
                     )}</span>
-                    <span className="tipo-predio">MOSTRA TÉCNICA</span>
                     <strong>{p.nome.replace(/^Prédio\s+/, "")}</strong>
                     <span className="descricao-predio">Conheça os projetos {p.id === "automotiva" ? "da área automotiva" : "das áreas técnicas"} e escolha seu favorito.</span>
                     <small className="progresso-local">{progressoLocal(elegiveis.filter(c => mostra.configuracao.associacoes?.[p.id]?.[c.id] && mostra.equipes.some(e => e.ativa && e.predioId === p.id && e.categoriaId === c.id)).map(c => c.id))}</small>
@@ -177,9 +187,6 @@ export default function FluxoVotacao() {
           element={
             predio ? (
               <>
-                <Link className="voltar" to="/predios">
-                  <ArrowLeft size={17} /> Prédios
-                </Link>
                 <h1>Selecione o turno e o curso</h1>
                 <p className="contexto local"><MapPin size={15} />{predio.nome}</p>
                 <div className="acordeoes">
@@ -253,9 +260,6 @@ export default function FluxoVotacao() {
           element={
             predio && categoria ? (
               <>
-                <Link className="voltar" to={"/categorias" + contexto()}>
-                  <ArrowLeft size={17} /> Turno e curso
-                </Link>
                 <h1>
                   {mostra.cursos.find((c) => c.id === categoria.cursoId)?.nome}{" "}
                   —{" "}
