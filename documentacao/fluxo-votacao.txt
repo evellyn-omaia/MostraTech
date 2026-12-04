@@ -1,0 +1,72 @@
+AMOSTRATEC — FLUXO DE VOTAÇÃO
+Validação: 03/12/2026. Branch: develop. Base: aabdc2928f61a5f40dd116ac10f649a8b4efb629.
+
+IMPLEMENTAÇÃO
+- Instruções para público e professores em cada login. sessionStorage guarda
+  somente a leitura das instruções, identificada por usuário e horário do login.
+  Atualizar a página não reapresenta a orientação. Administradores preservam
+  seu acesso direto ao painel.
+- O parâmetro predio permanece na URL durante login e instruções; QR Codes
+  seguem para os cursos do prédio. Voltar permite visitar o outro prédio.
+- Accordion com sol/lua, somente um turno aberto, cursos associados ao prédio,
+  estados de categoria votada e turno concluído, seguindo os cards existentes.
+- Detalhes do projeto em dialog nativo: imagem, descrição completa, prédio,
+  curso, turno e confirmação separada. Escape, X e clique no fundo fecham;
+  foco e rolagem são restaurados. Abrir detalhes não registra voto.
+- Progresso reutilizável nas três etapas e contagem por prédio. Apenas categorias
+  canônicas ativas, com curso/turno/prédio ativos, associação válida e equipe
+  elegível entram no total. A mesma combinação em dois prédios conta uma vez.
+- Votos individuais, equipes, categorias e configuração reutilizam o mecanismo
+  compartilhado de tempo real. Não há listener por card ou por página. Dados
+  confirmados pelo Firebase atualizam o progresso; categorias vazias não bloqueiam
+  a conclusão. Modal de sucesso após o último voto confirmado.
+- As regras de segurança e o protocolo de escrita imutável não foram alterados.
+  Nenhuma dependência foi acrescentada. QR Codes continuam usando endereço
+  HTTPS público e IDs reais; localhost continua recusado pelo gerador.
+
+ARQUIVOS DE IMPLEMENTAÇÃO
+frontend/src/votacao/FluxoVotacao.tsx
+frontend/src/votacao/ProgressoVotacao.tsx
+frontend/src/votacao/progresso.ts
+frontend/src/componentes/Interface.tsx
+frontend/src/organizacao/Mostra.tsx
+frontend/src/App.css
+
+TESTES E DOCUMENTAÇÃO
+frontend/src/testes/interface.test.tsx
+frontend/src/testes/progresso.test.ts
+testes/navegador.mjs
+testes/inicializacao.mjs
+README.md
+documentacao/fluxo-votacao.txt
+documentacao/capturas-votacao/ (capturas com dados fictícios dos emuladores)
+
+RESULTADOS
+- npm ci --prefix frontend: instalação reproduzível a partir do lockfile.
+- npm test --prefix frontend: 60 testes aprovados, 9 arquivos.
+- node --test testes/migracao.test.mjs: 2 testes aprovados.
+- testes/emuladores.test.mjs via emulators:exec: 10 testes aprovados.
+  Inclui concorrência, imutabilidade, identidade, perfil, período, privacidade,
+  relações adulteradas e cadastro administrativo, sem acessar produção.
+- testes/inicializacao.mjs: aprovado no Edge, conexão normal e transporte RTDB
+  bloqueado, sessão restaurada, troca de usuário e edição atrasada.
+- testes/desempenho.mjs: aprovado no Edge; navegação reutiliza requisições e
+  assinaturas. Relatórios completos locais em test-results/.
+- testes/navegador.mjs: aprovado no Edge com build de produção e emuladores.
+  Inclui login com e-mail e Google simulado, ambos os prédios por URL de QR,
+  instruções, accordion, detalhes, confirmação, progresso, conclusão, logout,
+  retomada, reload, categoria sem equipe, nova equipe e categoria nos dois
+  prédios; também cobre administração, downloads de QR, CSV e 320–1280 px.
+- npm run build --prefix frontend: TypeScript e build de produção aprovados.
+- npm run lint --prefix frontend: sem erros, sete avisos preexistentes.
+- npm audit --prefix frontend: zero vulnerabilidades.
+- git diff --check: aprovado.
+
+LIMITES
+As capturas usam fotografias fictícias do teste, sem dados da produção.
+Leitura física dos QR Codes pela câmera de um celular não foi realizada;
+geração, download, URLs e navegação autenticada foram testados no navegador.
+Tempo real usa uma conexão compartilhada por sessão para atualizar o catálogo
+e o progresso; essa mudança é necessária para incorporar equipes e categorias
+sem F5. As cotas do plano Spark continuam aplicáveis.
+Não houve deploy, alteração de dados de produção ou alteração do .env.local.
