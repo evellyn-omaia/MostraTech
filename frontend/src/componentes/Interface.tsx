@@ -38,10 +38,12 @@ export function FotoProjeto({
   url,
   nome,
   revisao,
+  abrir,
 }: {
   url?: string;
   nome: string;
   revisao?: number;
+  abrir?: () => void;
 }) {
   const [falhou, definirFalhou] = useState(false);
   const [fonte, definirFonte] = useState("");
@@ -95,7 +97,7 @@ export function FotoProjeto({
   return (
     <div className="foto-projeto" ref={elemento} aria-busy={carregando}>
       {fonte && !falhou ? (
-        <button type="button" className="ampliar-foto" aria-label={`Ampliar fotografia de ${nome}`} onClick={() => definirAmpliada(true)}><img
+        <button type="button" className="ampliar-foto" aria-label={`Ampliar fotografia de ${nome}`} onClick={() => abrir ? abrir() : definirAmpliada(true)}><img
           src={fonte}
           alt={nome}
           loading="lazy"
@@ -139,6 +141,11 @@ export function Modal({
       ref={dialogo}
       className="modal"
       aria-labelledby={tituloId}
+      onClick={(e) => {
+        if (e.target !== e.currentTarget || ocupado) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) fechar();
+      }}
       onCancel={(e) => {
         e.preventDefault();
         if (!ocupado) fechar();

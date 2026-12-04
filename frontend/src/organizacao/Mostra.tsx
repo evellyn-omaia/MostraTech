@@ -13,7 +13,7 @@ import {
 import type { ConfiguracaoMostra } from "../contratos/mostra";
 type Mapa<T> = Record<string, T>;
 function useDadosMostra() {
-  const tempoReal = useSessao().usuario?.perfil === "administrador";
+  const tempoReal = !!useSessao().usuario;
   const interna = useRegistro<{ edicaoId?: string }>(
     "configuracoes/mostra",
     false,
