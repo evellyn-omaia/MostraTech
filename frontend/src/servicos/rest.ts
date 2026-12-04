@@ -21,8 +21,11 @@ export async function requisitar<T>(
   metodo = "GET",
   corpo?: unknown,
 ): Promise<T> {
+  const limpeza = caminho === "" && metodo === "PATCH" && corpo !== null && typeof corpo === "object" &&
+    Object.keys(corpo).length === 4 && Object.entries(corpo).every(([alvo, valor]) =>
+      /^(votos|rankings|resumos|agregacoes)(\/[^/.#$[\]]+)?$/.test(alvo) && valor === null);
   if (
-    !caminho
+    !limpeza && !caminho
       .split("/")
       .every(
         (p) =>

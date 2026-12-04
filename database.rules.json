@@ -196,8 +196,10 @@
               ".validate": false
             }
           }
-        }
-      }
+        },
+        ".write": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador' && !newData.exists() && (root.child('configuracoes').child(root.child('configuracoes/mostra/edicaoId').exists() ? root.child('configuracoes/mostra/edicaoId').val() : 'amostratec').child('votacao/situacao').val() == 'pausado' || root.child('configuracoes').child(root.child('configuracoes/mostra/edicaoId').exists() ? root.child('configuracoes/mostra/edicaoId').val() : 'amostratec').child('votacao/situacao').val() == 'encerrado')"
+      },
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador' && !newData.exists() && (root.child('configuracoes').child(root.child('configuracoes/mostra/edicaoId').exists() ? root.child('configuracoes/mostra/edicaoId').val() : 'amostratec').child('votacao/situacao').val() == 'pausado' || root.child('configuracoes').child(root.child('configuracoes/mostra/edicaoId').exists() ? root.child('configuracoes/mostra/edicaoId').val() : 'amostratec').child('votacao/situacao').val() == 'encerrado')"
     },
     "imagens": {
       "$id": {
@@ -217,11 +219,17 @@
     },
     "rankings": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador'",
-      ".write": false
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador' && !newData.exists() && (root.child('configuracoes').child(root.child('configuracoes/mostra/edicaoId').exists() ? root.child('configuracoes/mostra/edicaoId').val() : 'amostratec').child('votacao/situacao').val() == 'pausado' || root.child('configuracoes').child(root.child('configuracoes/mostra/edicaoId').exists() ? root.child('configuracoes/mostra/edicaoId').val() : 'amostratec').child('votacao/situacao').val() == 'encerrado')",
+      "$edicao": {
+        ".write": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador' && !newData.exists() && (root.child('configuracoes').child(root.child('configuracoes/mostra/edicaoId').exists() ? root.child('configuracoes/mostra/edicaoId').val() : 'amostratec').child('votacao/situacao').val() == 'pausado' || root.child('configuracoes').child(root.child('configuracoes/mostra/edicaoId').exists() ? root.child('configuracoes/mostra/edicaoId').val() : 'amostratec').child('votacao/situacao').val() == 'encerrado')"
+      }
     },
     "resumos": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador'",
-      ".write": false
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador' && !newData.exists() && (root.child('configuracoes').child(root.child('configuracoes/mostra/edicaoId').exists() ? root.child('configuracoes/mostra/edicaoId').val() : 'amostratec').child('votacao/situacao').val() == 'pausado' || root.child('configuracoes').child(root.child('configuracoes/mostra/edicaoId').exists() ? root.child('configuracoes/mostra/edicaoId').val() : 'amostratec').child('votacao/situacao').val() == 'encerrado')",
+      "$edicao": {
+        ".write": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador' && !newData.exists() && (root.child('configuracoes').child(root.child('configuracoes/mostra/edicaoId').exists() ? root.child('configuracoes/mostra/edicaoId').val() : 'amostratec').child('votacao/situacao').val() == 'pausado' || root.child('configuracoes').child(root.child('configuracoes/mostra/edicaoId').exists() ? root.child('configuracoes/mostra/edicaoId').val() : 'amostratec').child('votacao/situacao').val() == 'encerrado')"
+      }
     },
     "auditoria": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador'",
@@ -229,7 +237,10 @@
     },
     "agregacoes": {
       ".read": false,
-      ".write": false
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador' && !newData.exists() && (root.child('configuracoes').child(root.child('configuracoes/mostra/edicaoId').exists() ? root.child('configuracoes/mostra/edicaoId').val() : 'amostratec').child('votacao/situacao').val() == 'pausado' || root.child('configuracoes').child(root.child('configuracoes/mostra/edicaoId').exists() ? root.child('configuracoes/mostra/edicaoId').val() : 'amostratec').child('votacao/situacao').val() == 'encerrado')",
+      "$edicao": {
+        ".write": "auth != null && root.child('usuarios').child(auth.uid).child('ativo').val() == true && root.child('usuarios').child(auth.uid).child('perfil').val() == 'administrador' && !newData.exists() && (root.child('configuracoes').child(root.child('configuracoes/mostra/edicaoId').exists() ? root.child('configuracoes/mostra/edicaoId').val() : 'amostratec').child('votacao/situacao').val() == 'pausado' || root.child('configuracoes').child(root.child('configuracoes/mostra/edicaoId').exists() ? root.child('configuracoes/mostra/edicaoId').val() : 'amostratec').child('votacao/situacao').val() == 'encerrado')"
+      }
     }
   }
 }

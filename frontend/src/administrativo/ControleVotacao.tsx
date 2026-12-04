@@ -5,6 +5,7 @@ import { executar, mensagem } from "../servicos/dados";
 import { Aviso } from "../componentes/Interface";
 import { agoraServidor } from "../servicos/rest";
 import { useEffect } from "react";
+import ApagarVotacoes from "./ApagarVotacoes";
 const dataLocal = (valor: number) =>
   valor ? new Date(valor - 3 * 60 * 60 * 1000).toISOString().slice(0, 16) : "";
 export default function ControleVotacao() {
@@ -161,6 +162,7 @@ export default function ControleVotacao() {
         </form>
       </details>
       {aviso && <Aviso>{aviso}</Aviso>}
+      <ApagarVotacoes />
     </section>
   );
 }

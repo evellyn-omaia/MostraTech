@@ -21,6 +21,9 @@ type Operacao = {
   associado?: boolean;
   categoriaId?: string;
   equipeId?: string;
+  edicaoId?: string;
+  escopo?: string;
+  confirmacao?: string;
 };
 export async function executar(nome: string, dados: Operacao) {
   const edicao = await edicaoAtual();
@@ -92,6 +95,20 @@ export async function executar(nome: string, dados: Operacao) {
     return { data: { confirmado: true } };
   }
   if (nome !== "administrar") throw Error("Operação indisponível.");
+  if (dados.operacao === "apagarVotacoes") {
+    if (dados.confirmacao !== "APAGAR VOTACOES" || !["atual", "todas"].includes(dados.escopo || "") || dados.edicaoId !== edicao)
+      throw Error("Revise a edição e as duas verificações antes de apagar.");
+    const [usuario, configuracao] = await Promise.all([
+      requisitar<Usuario>(`usuarios/${uid}`),
+      requisitar<ConfiguracaoMostra>(`configuracoes/${edicao}`),
+    ]);
+    if (!usuario?.ativo || usuario.perfil !== "administrador") throw Error("Somente administradores podem apagar votações.");
+    if (!["pausado", "encerrado"].includes(configuracao?.votacao?.situacao || "")) throw Error("Pause ou encerre a votação antes de apagar.");
+    const caminhos = ["votos", "rankings", "resumos", "agregacoes"].map(raiz => dados.escopo === "todas" ? raiz : `${raiz}/${edicao}`);
+    await requisitar("", "PATCH", Object.fromEntries(caminhos.map(caminho => [caminho, null])));
+    caminhos.forEach(invalidar);
+    return { data: { apagado: true } };
+  }
   if (dados.operacao === "salvarEquipe") {
     const caminho = `equipes/${dados.id}`;
     const anterior = await requisitar<Equipe | null>(caminho);
