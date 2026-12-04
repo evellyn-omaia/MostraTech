@@ -626,6 +626,24 @@ test(
         );
       },
     );
+    await t.test("nova equipe durante votação aberta preserva votos e estrutura existentes", async () => {
+      await resetar();
+      await sucesso(await enviar());
+      const votosAntes = await (await db("votos", { operador: true })).json();
+      const nova = { ...equipe, id: "nova-aberta", criadoEm: timestamp, atualizadoEm: timestamp };
+      for (const token of [publico.idToken, professor.idToken]) {
+        await recusa(await db("equipes/nova-aberta", { method: "PUT", body: nova, token }));
+      }
+      await sucesso(await db("equipes/nova-aberta", { method: "PUT", body: nova, token: admin.idToken }));
+      await recusa(await db("equipes/nova-aberta", { method: "PATCH", body: { ativa: false, atualizadoEm: timestamp }, token: admin.idToken }));
+      await recusa(await db("equipes/nova-aberta", { method: "DELETE", token: admin.idToken }));
+      await recusa(await db("equipes/invalida", { method: "PUT", body: { ...nova, id: "invalida", categoriaId: "inexistente" }, token: admin.idToken }));
+      await recusa(await enviar(publico, { equipeId: "nova-aberta" }));
+      await sucesso(await enviar(professor, { equipeId: "nova-aberta" }));
+      const votosDepois = await (await db("votos", { operador: true })).json();
+      assert.deepEqual(votosDepois.amostratec[publico.localId], votosAntes.amostratec[publico.localId]);
+      assert.equal(votosDepois.amostratec[professor.localId].categoria.equipeId, "nova-aberta");
+    });
     await t.test("administrador não pode apagar votos mesmo com votação pausada", async () => {
       await resetar();
       await sucesso(await enviar());
