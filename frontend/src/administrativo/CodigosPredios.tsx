@@ -7,7 +7,7 @@ function CodigoPredio({ predio, nome }: { predio: string; nome: string }) {
   const [imagem, definirImagem] = useState("");
   const [falha, definirFalha] = useState(false);
   const url = enderecoPublico(
-    import.meta.env.VITE_PUBLIC_APP_URL || "https://mostratec-d6243.web.app",
+    import.meta.env.VITE_PUBLIC_APP_URL || "",
     predio,
   );
   useEffect(() => {
@@ -55,8 +55,7 @@ function CodigoPredio({ predio, nome }: { predio: string; nome: string }) {
         )
       ) : (
         <p className="contexto">
-          Configure o endereço público do Firebase Hosting para gerar este QR
-          Code.
+          Configure VITE_PUBLIC_APP_URL com o endereço público definitivo para gerar este QR Code.
         </p>
       )}
     </article>

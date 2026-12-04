@@ -2,7 +2,6 @@ import { lazy, Suspense, useState } from "react";
 import { useMostra } from "../organizacao/Mostra";
 import { Aviso, Modal } from "../componentes/Interface";
 import { executar, mensagem } from "../servicos/dados";
-export { enderecoPublico } from "./enderecoPublico";
 const CodigosPredios = lazy(() => import("./CodigosPredios"));
 export default function Organizacao() {
   const mostra = useMostra();

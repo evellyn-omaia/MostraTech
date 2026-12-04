@@ -15,7 +15,7 @@ import Dashboard from "../administrativo/Dashboard";
 import Administracao from "../administrativo/Administracao";
 import Login from "../autenticacao/Login";
 import { signInWithEmailAndPassword, signOut } from "firebase/auth";
-import { enderecoPublico } from "../administrativo/Cursos";
+import { enderecoPublico } from "../administrativo/enderecoPublico";
 import Organizacao from "../administrativo/Cursos";
 vi.mock("../organizacao/Mostra", () => ({ useMostra: vi.fn() }));
 vi.mock("../autenticacao/Sessao", () => ({ useSessao: vi.fn() }));
@@ -141,6 +141,7 @@ function mostrar(ui: React.ReactNode, rota = "/") {
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("VITE_PUBLIC_APP_URL", "https://mostra.example.com");
   sessionStorage.setItem("instrucoes:visitante:sessao", "sim");
   vi.mocked(useMostra).mockReturnValue(mostraVazia());
   vi.mocked(useSessao).mockReturnValue({
@@ -160,7 +161,7 @@ beforeEach(() => {
     {} as Awaited<ReturnType<typeof executar>>,
   );
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 describe("Modelo compacto e fluxo público", () => {
   it("login sem banners promocionais, com identificação e campos acessíveis", () => {
     mostrar(<Login />);
@@ -355,11 +356,22 @@ describe("Administração sem cadastro de eventos", () => {
   });
 });
 it("QR usa apenas URL pública HTTPS e não gera endereço localhost", () => {
+  expect(enderecoPublico("", "automotiva")).toBe("");
+  expect(enderecoPublico("https://mostra-git-develop-equipe.vercel.app", "automotiva")).toBe("");
+  expect(enderecoPublico("https://mostra.example.com", "inexistente")).toBe("");
+  expect(enderecoPublico("https://usuario:senha@mostra.example.com", "automotiva")).toBe("");
   expect(enderecoPublico("http://localhost:5173", "mecatronica")).toBe("");
   expect(enderecoPublico("https://127.0.0.1", "automotiva")).toBe("");
   expect(
     enderecoPublico("https://mostra.example.com/teste", "mecatronica"),
   ).toBe("https://mostra.example.com/?predio=mecatronica");
+});
+it("não gera QR Codes sem endereço definitivo configurado", async () => {
+  vi.stubEnv("VITE_PUBLIC_APP_URL", "");
+  mostrar(<Organizacao />);
+  fireEvent.click(screen.getByRole("button", { name: "QR Codes dos prédios" }));
+  await waitFor(() => expect(screen.getAllByText(/Configure VITE_PUBLIC_APP_URL/)).toHaveLength(2));
+  expect(screen.queryAllByAltText(/QR Code/)).toHaveLength(0);
 });
 it("QR não perde prédio enquanto a organização carrega", () => {
   const mostra = mostraVazia();

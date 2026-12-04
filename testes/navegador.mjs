@@ -149,16 +149,12 @@ if (modo === "producao") {
 const args =
   modo === "producao"
     ? [
-        "frontend/node_modules/vite/bin/vite.js",
-        "preview",
-        "frontend",
-        "--outDir",
-        dist,
+        "testes/servidor-estatico.mjs", dist, "5179",
       ]
-    : ["frontend/node_modules/vite/bin/vite.js", "frontend", "--bypass-lock"];
+    : ["frontend/node_modules/vite/bin/vite.js", "frontend", "--bypass-lock", "--host", "127.0.0.1", "--port", "5179", "--strictPort"];
 const vite = spawn(
   process.execPath,
-  [...args, "--host", "127.0.0.1", "--port", "5179", "--strictPort"],
+  args,
   { cwd: process.cwd(), windowsHide: true, stdio: "ignore", env },
 );
 let navegador, pagina;
@@ -168,6 +164,20 @@ try {
       if ((await fetch(origem)).ok) break;
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  if (modo === "producao") {
+    const index = await (await fetch(origem)).text();
+    for (const rota of ["/predios", "/categorias?predio=automotiva", "/equipes?predio=mecatronica&categoria=teste", "/admin", "/admin/equipes"]) {
+      assert.equal(await (await fetch(origem + rota)).text(), index, `Fallback SPA: ${rota}`);
+    }
+    const assets = [...index.matchAll(/(?:src|href)="(\/assets\/[^"?]+)"/g)].map(m => m[1]);
+    assert.ok(assets.length >= 2);
+    for (const asset of assets) {
+      const resposta = await fetch(origem + asset);
+      assert.equal(resposta.status, 200);
+      assert.ok(!resposta.headers.get("content-type").includes("text/html"), `Asset deve ser servido como arquivo: ${asset}`);
+    }
+    console.log("Build estático: rotas diretas, query de QR e assets aprovados.");
   }
   navegador = await chromium.launch({ channel: "msedge", headless: true });
   await mkdir("test-results", { recursive: true });
@@ -625,6 +635,24 @@ try {
   await eleitor.getByRole("button", { name: "Voltar", exact: true }).click();
   await expect(eleitor.getByRole("heading", { name: "Bem-vindo(a)!" })).toBeVisible();
   assert.equal(Object.keys(await db(`votos/amostratec/${publico.localId}`, undefined, "GET")).length, 2, "Voltar ao login preserva votos.");
+  // Novo cadastro pela UI após votos existentes, sem escrever na produção.
+  const votosAntesCadastro = await db("votos", undefined, "GET");
+  await pagina.setViewportSize({ width: 1280, height: 900 });
+  await pagina.getByRole("link", { name: "Equipes", exact: true }).click();
+  await pagina.getByRole("button", { name: "Adicionar equipe", exact: true }).click();
+  await pagina.getByLabel("Nome do projeto", { exact: true }).fill("Equipe cadastrada durante votação");
+  await pagina.getByLabel("Breve descrição", { exact: true }).fill("Cadastro com votação aberta e votos preservados.");
+  const dialogoCadastro = pagina.getByRole("dialog");
+  await dialogoCadastro.locator("select").nth(0).selectOption("mecatronica");
+  await dialogoCadastro.locator("select").nth(1).selectOption("mecanica");
+  await dialogoCadastro.locator("select").nth(2).selectOption("tarde");
+  await pagina.getByRole("button", { name: "Salvar equipe", exact: true }).click();
+  await expect(pagina.getByRole("dialog")).toHaveCount(0);
+  await expect(pagina.getByRole("heading", { name: "Equipe cadastrada durante votação", exact: true })).toBeVisible();
+  assert.deepEqual(await db("votos", undefined, "GET"), votosAntesCadastro);
+  await pagina.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await expect(pagina.locator(".indicadores strong")).toHaveText(["5", "2", "3"]);
+  console.log("Cadastro administrativo durante votação aberta aprovado; votos preservados.");
   assert.deepEqual(proibidas, []);
   assert.deepEqual(erros, []);
   console.log(
