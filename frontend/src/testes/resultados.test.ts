@@ -1,9 +1,8 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   agregarVotos,
   classificar,
   gerarCsv,
-  somarResumos,
 } from "../ranking/resultados";
 import {
   configuracaoVotacao,
@@ -38,28 +37,11 @@ const equipes: Equipe[] = [
     atualizadoEm: 0,
   },
 ];
-const resumo = somarResumos({
-  "0": {
-    revisao: 1,
-    pessoas: 2,
-    votos: 2,
-    pessoasPorPredio: { mecatronica: 1, automotiva: 1 },
-    equipes: {
-      a: {
-        publico: 1,
-        professor: 0,
-        categoriaId: "categoria",
-        predioId: "mecatronica",
-      },
-      b: {
-        publico: 0,
-        professor: 1,
-        categoriaId: "categoria",
-        predioId: "automotiva",
-      },
-    },
-  },
-});
+const resumo = agregarVotos({
+  publico: { categoria: { equipeId: "a", perfilVotante: "publico" } as Voto },
+  professor: { categoria: { equipeId: "b", perfilVotante: "professor" } as Voto },
+}, equipes);
+
 describe("Contratos e resultados", () => {
   it("votos originais contam pessoas distintas uma vez e preservam perfis", () => {
     const voto = (equipeId: string, perfilVotante = "publico") =>

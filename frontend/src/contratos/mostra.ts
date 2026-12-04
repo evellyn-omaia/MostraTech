@@ -1,4 +1,4 @@
-// Contratos usados pelo navegador e pelo servidor. Nenhum dado de produção é criado aqui.
+// Contratos do domínio usados pelo frontend. Nenhum dado de produção é criado aqui.
 export const EDICAO_PADRAO = "amostratec";
 export const PREDIOS = ["mecatronica", "automotiva"] as const;
 export const CURSOS = ["automotiva", "mecanica", "mecatronica"] as const;

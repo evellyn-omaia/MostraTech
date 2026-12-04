@@ -1,37 +1,5 @@
 import type { Categoria, Curso, Equipe, Predio, Turno, Voto } from "../tipos";
 import type { ResumoRanking } from "../contratos/mostra";
-export function somarResumos(lotes: Record<string, ResumoRanking> | null) {
-  const total: ResumoRanking = {
-    revisao: 0,
-    pessoas: 0,
-    votos: 0,
-    pessoasPorPredio: {},
-    equipes: {},
-  };
-  for (const lote of Object.values(lotes || {})) {
-    total.pessoas += lote.pessoas || 0;
-    total.votos += lote.votos || 0;
-    for (const [predio, quantidade] of Object.entries(
-      lote.pessoasPorPredio || {},
-    ))
-      total.pessoasPorPredio[predio] =
-        (total.pessoasPorPredio[predio] || 0) + quantidade;
-    for (const [id, contagem] of Object.entries(lote.equipes || {})) {
-      const anterior = total.equipes[id] || {
-        publico: 0,
-        professor: 0,
-        categoriaId: contagem.categoriaId,
-        predioId: contagem.predioId,
-      };
-      total.equipes[id] = {
-        ...anterior,
-        publico: anterior.publico + contagem.publico,
-        professor: anterior.professor + contagem.professor,
-      };
-    }
-  }
-  return total;
-}
 export function classificar(equipes: Equipe[], resumo: ResumoRanking) {
   const votos = (id: string) =>
     (resumo.equipes[id]?.publico || 0) + (resumo.equipes[id]?.professor || 0);
