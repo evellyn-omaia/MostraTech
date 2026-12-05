@@ -1,7 +1,8 @@
 ﻿import { lazy, Suspense } from "react";
 import { BrowserRouter } from "react-router-dom";
-import { sendEmailVerification, signOut } from "firebase/auth";
+import { signOut } from "firebase/auth";
 import { LogOut } from "lucide-react";
+import GerenciarAdministradores from "./administrativo/GerenciarAdministradores";
 import { ProvedorSessao, useSessao } from "./autenticacao/Sessao";
 import Login from "./autenticacao/Login";
 import { Aviso, Marca } from "./componentes/Interface";
@@ -26,7 +27,8 @@ function ConteudoMostra() {
       <header className="cabecalho">
         <Marca />
         <div className="acoes-cabecalho">
-        <div className="identificacao-conta"><strong>{usuario?.nome || "Visitante"}</strong><span>{usuario?.perfil === "administrador" ? "Administrador" : usuario?.perfil === "professor" ? "Professor" : "Visitante da mostra"}</span></div>
+        <div className="identificacao-conta"><strong>{usuario?.nome || "Visitante"}</strong><span>{usuario?.perfil === "administrador" ? "Administrador" : usuario?.perfil === "professor" ? "Professor — Júri Técnico" : "Visitante da mostra"}</span></div>
+        {usuario?.perfil === "administrador" && usuario.ativo && <GerenciarAdministradores />}
         <button
           className="icone"
           aria-label="Sair"
@@ -61,7 +63,7 @@ function ConteudoMostra() {
   );
 }
 function RotasAutenticadas() {
-  const { conta, usuario, carregando, erro } = useSessao();
+  const { conta, usuario, carregando, erro, atualizar } = useSessao();
   if (carregando)
     return (
       <main className="estado-acesso">
@@ -79,49 +81,11 @@ function RotasAutenticadas() {
           {erro || "Acesso não autorizado. Procure a organização."}
         </Aviso>
         <button onClick={() => signOut(autenticacao)}>Sair</button>
-        {erro && <button className="secundario" onClick={tentarNovamente}>Tentar novamente</button>}
+        {erro && <button className="secundario" onClick={() => atualizar?.()}>Tentar novamente</button>}
       </main>
     );
-  if (usuario.perfil === "publico" && !conta.emailVerified)
-    return (
-      <main className="estado-acesso">
-        <Aviso>
-          Confirme seu e-mail para votar. Depois da confirmação, atualize o
-          acesso.
-        </Aviso>
-        <button
-          onClick={async () => {
-            try {
-              await conta.reload();
-              await conta.getIdToken(true);
-              window.location.reload();
-            } catch {
-              window.alert("Não foi possível atualizar. Tente novamente.");
-            }
-          }}
-        >
-          Já confirmei meu e-mail
-        </button>
-        <button
-          className="secundario"
-          onClick={async () => {
-            try {
-              await sendEmailVerification(conta);
-              window.alert("Mensagem enviada. Confira sua caixa de entrada.");
-            } catch {
-              window.alert(
-                "Não foi possível enviar. Aguarde antes de tentar novamente.",
-              );
-            }
-          }}
-        >
-          Enviar confirmação
-        </button>
-        <button className="botao-texto" onClick={() => signOut(autenticacao)}>
-          Sair
-        </button>
-      </main>
-    );
+  // Contas sem e-mail confirmado entram na página de instruções, que oferece a verificação;
+  // o registro de votos continua bloqueado na interface e nas Security Rules.
   return (
     <ProvedorMostra key={conta.uid}>
       <ConteudoMostra />

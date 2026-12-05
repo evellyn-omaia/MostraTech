@@ -1,20 +1,25 @@
 import { useMemo, useState } from "react";
-import { Download, Moon, Sun, Users, Vote } from "lucide-react";
+import { Moon, Sun, Users, Vote } from "lucide-react";
 import { useMostra } from "../organizacao/Mostra";
-import { Aviso } from "../componentes/Interface";
+import { Aviso, FotoProjeto } from "../componentes/Interface";
 import { tentarNovamente } from "../servicos/dados";
 import { useResultados } from "./Resultados";
+import type { ModalidadeRanking } from '../ranking/resultados';
 import ControleVotacao from "./ControleVotacao";
+import { estadoVotacao } from "../contratos/mostra";
+import { agoraServidor } from "../servicos/rest";
 import {
-  baixarCsv,
   classificar,
-  gerarCsv,
   agregarVotos,
 } from "../ranking/resultados";
+import ExportarResultados from "./ExportarResultados";
 
 export default function Dashboard() {
   const mostra = useMostra();
   const [predioId, definirPredio] = useState("");
+  const [cursoId, definirCurso] = useState('');
+  const [turnoId, definirTurno] = useState('');
+  const [modalidade, definirModalidade] = useState<ModalidadeRanking>('geral');
   const ranking = useResultados();
   const rankingDisponivel = ranking.recebido !== false && !ranking.carregando;
   const falhaResultados = ranking.erro || (!rankingDisponivel ? mostra.erro : "");
@@ -24,13 +29,10 @@ export default function Dashboard() {
     [ranking.dados, mostra.equipes],
   );
   const equipes = mostra.equipes.filter(
-    (e) => !predioId || e.predioId === predioId,
+    (e) => (!predioId || e.predioId === predioId) && mostra.categorias.some(c => c.id === e.categoriaId && (!cursoId || c.cursoId === cursoId) && (!turnoId || c.turnoId === turnoId)),
   );
-  const totalVotos = predioId
-    ? Object.values(resumo.equipes)
-        .filter((e) => e.predioId === predioId)
-        .reduce((s, e) => s + e.publico + e.professor, 0)
-    : resumo.votos;
+  const indicadores = agregarVotos(ranking.dados, equipes);
+  const valorIndicador = (valor: number) => !rankingDisponivel || !equipesDisponiveis ? (falhaResultados ? '—' : '…') : valor;
   return (
     <>
       <div className="linha-titulo">
@@ -52,6 +54,10 @@ export default function Dashboard() {
           ))}
         </select>
       </label>
+      <div className="filtros">
+        <label>Curso<select aria-label="Filtrar resultados por curso" value={cursoId} onChange={e=>definirCurso(e.target.value)}><option value="">Todos os cursos</option>{mostra.cursos.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
+        <label>Turno<select aria-label="Filtrar resultados por turno" value={turnoId} onChange={e=>definirTurno(e.target.value)}><option value="">Todos os turnos</option>{mostra.turnos.map(t=><option key={t.id} value={t.id}>{t.nome}</option>)}</select></label>
+      </div>
       <div className="indicadores">
         <article>
           <Users />
@@ -61,16 +67,18 @@ export default function Dashboard() {
         <article>
           <Users />
           <strong>
-            {!rankingDisponivel || !equipesDisponiveis ? (falhaResultados ? "—" : "…") : predioId ? resumo.pessoasPorPredio[predioId] || 0 : resumo.pessoas}
+            {!rankingDisponivel || !equipesDisponiveis ? (falhaResultados ? "—" : "…") : indicadores.pessoas}
           </strong>
           <span>Pessoas que votaram</span>
         </article>
         <article>
           <Vote />
-          <strong>{!rankingDisponivel || !equipesDisponiveis ? (falhaResultados ? "—" : "…") : totalVotos}</strong>
-          <span>Votos registrados</span>
+          <strong>{!rankingDisponivel || !equipesDisponiveis ? (falhaResultados ? "—" : "…") : indicadores.votos}</strong>
+          <span>Total geral de votos</span>
         </article>
+        {([['Visitantes votantes', indicadores.pessoasPublico],['Professores votantes', indicadores.pessoasProfessor],['Votos do público', indicadores.votosPublico],['Votos dos professores', indicadores.votosProfessor]] as const).map(([nome,valor])=><article key={nome}><Vote/><strong>{valorIndicador(valor)}</strong><span>{nome}</span></article>)}
       </div>
+      {!!(resumo.votosSemPerfil || resumo.votosSemEquipe) && <Aviso>{resumo.votosSemPerfil} votos históricos sem perfil identificado; incluídos apenas na classificação geral. {resumo.votosSemEquipe} votos sem equipe disponível aguardam reconciliação.</Aviso>}
       {!rankingDisponivel && !falhaResultados && (
         <div className="skeleton" role="status">
           Carregando resultados…
@@ -92,30 +100,21 @@ export default function Dashboard() {
         </Aviso>
       )}
       <p className="contexto">
-        Contagem simples provisória. O peso dos professores aguarda definição;
-        os votos permanecem separados por perfil.
+        Contagem simples, sem pesos diferentes. Cada modalidade considera o perfil registrado no voto histórico.
       </p>
       <div className="linha-titulo">
         <h2>Ranking em tempo real</h2>
-        <button
-          disabled={
+        <label>Modalidade<select aria-label="Modalidade de classificação" value={modalidade} onChange={e=>definirModalidade(e.target.value as ModalidadeRanking)}><option value="geral">Classificação geral</option><option value="publico">Júri Popular</option><option value="professor">Júri dos Professores</option></select></label>
+        <ExportarResultados
+          desabilitado={
             !rankingDisponivel || !equipesDisponiveis || !!ranking.erro || ranking.confirmado === false
           }
-          onClick={() =>
-            baixarCsv(
-              gerarCsv(
-                mostra.categorias,
-                mostra.equipes,
-                resumo,
-                mostra.cursos,
-                mostra.turnos,
-                mostra.predios,
-              ),
-            )
-          }
-        >
-          <Download size={17} /> Exportar resultados
-        </button>
+          filtros={{ predioId, cursoId, turnoId, modalidade }}
+          dados={() => ({
+            categorias: mostra.categorias, equipes: mostra.equipes, cursos: mostra.cursos, turnos: mostra.turnos,
+            predios: mostra.predios, resumo, registros: ranking.dados, votacao: mostra.votacao, agora: agoraServidor(),
+          })}
+        />
       </div>
       {predioId && (
         <p className="contexto">
@@ -123,26 +122,26 @@ export default function Dashboard() {
           percentuais continuam considerando a categoria completa.
         </p>
       )}
-      {rankingDisponivel && equipesDisponiveis && ["tarde", "noite"].map((turno) => (
+      {rankingDisponivel && equipesDisponiveis && ["tarde", "noite"].filter(t => !turnoId || turnoId === t).map((turno) => (
         <section className="grupo-ranking" key={turno}>
           <h2>
             {turno === "tarde" ? <Sun size={20} /> : <Moon size={20} />}{" "}
             {turno === "tarde" ? "Tarde" : "Noite"}
           </h2>
           <div className="rankings">
-            {mostra.cursos.map((curso) => {
+            {mostra.cursos.filter(c => !cursoId || cursoId === c.id).map((curso) => {
                 const c = mostra.categorias.find(c => c.cursoId === curso.id && c.turnoId === turno);
                 const todas = classificar(
                   c ? mostra.equipes.filter((e) => e.categoriaId === c.id) : [],
-                  resumo,
+                  resumo, modalidade,
                 );
                 const visiveis = todas.filter(
                   (e) => !predioId || e.predioId === predioId,
                 );
                 const lideres = todas.filter(
-                  (e) => e.posicao === 1 && e.total > 0,
+                  (e) => e.posicao === 1 && e.votosModalidade > 0,
                 );
-                const total = todas.reduce((s, e) => s + e.total, 0);
+                const total = todas.reduce((s, e) => s + e.votosModalidade, 0);
                 return (
                   <details className="ranking" key={curso.id} open>
                     <summary>
@@ -154,7 +153,7 @@ export default function Dashboard() {
                     <p className="lider">
                       {total === 0 ? "Aguardando votação" : <>{lideres.length > 1
                         ? "Empate"
-                        : mostra.votacao.situacao === "encerrado"
+                        : estadoVotacao(mostra.votacao, agoraServidor()) === "encerrada"
                           ? "Líder da contagem simples"
                           : "Equipe líder"}
                       :{" "}
@@ -165,20 +164,22 @@ export default function Dashboard() {
                       <div
                         className={
                           "linha-ranking " +
-                          (e.posicao === 1 && e.total > 0 ? "primeira" : "")
+                          (e.posicao === 1 && e.votosModalidade > 0 ? "primeira" : "")
                         }
                         key={e.id}
+                        aria-label={`Resultado de ${e.nomeProjeto}`}
                       >
+                        <FotoProjeto url={e.fotoUrl} nome={e.nomeProjeto} revisao={e.atualizadoEm} />
                         <span>
-                          {e.total > 0 ? `${e.posicao}º ` : ""}{e.nomeProjeto}
+                          {e.votosModalidade > 0 ? `${e.posicao}º ` : ""}{e.nomeProjeto}
                         </span>
                         <b>
-                          {e.total} <small>({e.percentual.toFixed(1)}%)</small>
+                          {e.votosModalidade} <small>({e.percentual.toFixed(1)}%)</small>
                         </b>
                         <small>
-                          Público: {e.publico} · Professores: {e.professor}
+                          Público: {e.publico} · Professores: {e.professor} · Total: {e.total}
                         </small>
-                        <progress value={e.total} max={total || 1} />
+                        <progress value={e.votosModalidade} max={total || 1} />
                       </div>
                     ))}
                     {!visiveis.length && (

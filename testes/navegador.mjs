@@ -1,10 +1,12 @@
 import {
   chromium,
-  expect,
+  expect as expectativa,
 } from "../frontend/node_modules/@playwright/test/index.mjs";
 import { spawn } from "node:child_process";
 import { mkdir, readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
+// Inclui inicialização a frio das Functions no ambiente Windows de teste.
+const expect = expectativa.configure({ timeout: 15000 });
 
 assert.ok(
   process.env.FIREBASE_EMULATOR_HUB,
@@ -14,8 +16,8 @@ const projeto = "demo-amostratec-test";
 const origem = "http://127.0.0.1:5179";
 const senha = "senha-teste-123";
 const auth = "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1";
-async function conta(nome) {
-  const email = `${nome}-${Date.now()}@example.test`;
+async function conta(nome, dominio = 'example.test') {
+  const email = `${nome}-${Date.now()}@${dominio}`;
   const r = await fetch(`${auth}/accounts:signUp?key=fake`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -110,6 +112,7 @@ await db("", {
   },
   configuracoes: {
     amostratec: {
+      votacao: { situacao: 'planejamento', inicioVotacao: 0, fimVotacao: 0, regrasConfirmadas: false },
       categoriasPorCursoTurno: { mecanica_tarde: "amostratec_mecanica_tarde" },
       associacoes: { mecatronica: { amostratec_mecanica_tarde: true } },
     },
@@ -192,7 +195,8 @@ try {
   const observar = (p) => {
     p.on("pageerror", (e) => erros.push(e.message));
     p.on("request", (r) => {
-      if (/cloudfunctions\.net|firebasestorage\.googleapis\.com/.test(r.url()))
+      // Plano Spark: nenhuma chamada a Cloud Functions (produção ou emulador) nem Storage.
+      if (/cloudfunctions\.net|firebasestorage\.googleapis\.com|127\.0\.0\.1:5001\//.test(r.url()))
         proibidas.push(r.url());
     });
   };
@@ -269,16 +273,21 @@ try {
   await expect(
     pagina.getByRole("heading", { name: "Dashboard", exact: true }),
   ).toBeVisible();
-  await expect(pagina.locator(".indicadores strong")).toHaveText([
-    "0",
-    "0",
-    "0",
-  ]);
+  await expect(pagina.locator(".indicadores strong")).toHaveText(["0","0","0","0","0","0","0"]);
   await pagina.screenshot({
     path: "test-results/dashboard-vazio.png",
     fullPage: true, animations: "disabled",
   });
   await proporcoes(pagina, "dashboard");
+  // Gerenciar administradores: botão antes de Sair, listagem protegida e responsiva.
+  const botoesCabecalho = await pagina.locator('.acoes-cabecalho button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') || b.textContent.trim()));
+  assert.deepEqual(botoesCabecalho.slice(-2), ['Gerenciar administradores', 'Sair'], 'Gerenciar administradores fica imediatamente antes de Sair.');
+  await pagina.getByRole('button', { name: 'Gerenciar administradores', exact: true }).click();
+  await expect(pagina.getByRole('dialog').getByText(/\d+ resultados?/)).toBeVisible();
+  await expect(pagina.getByRole('dialog').getByText('Já autorizado')).toBeVisible();
+  await proporcoes(pagina, 'gerenciar-administradores');
+  await pagina.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click();
+  await expect(pagina.getByRole('heading',{name:'Dashboard',exact:true})).toBeVisible();
   console.log("Dashboard vazio aprovado.");
   await pagina.getByRole("link", { name: "Organização", exact: true }).click();
   await expect(pagina.locator(".codigo-predio img")).toHaveCount(0);
@@ -433,24 +442,30 @@ try {
     }),
   });
   await temporaria
-    .getByRole("button", { name: "Remover", exact: true })
+    .getByRole("button", { name: "Arquivar equipe", exact: true })
     .click();
-  await pagina.getByRole("button", { name: "Confirmar remoção" }).click();
+  await pagina.getByRole("button", { name: "Confirmar arquivamento" }).click();
+  await expect(temporaria).toHaveCount(0);
+  await pagina.getByLabel('Filtrar situação das equipes').selectOption('arquivadas');
   await expect(
     temporaria.getByText("Arquivada", { exact: true }),
   ).toBeVisible();
   await pagina.getByRole("link", { name: "Dashboard", exact: true }).click();
-  await pagina.getByText("Controle da votação", { exact: true }).click();
-  const horario = (valor) =>
-    new Date(valor - 3 * 60 * 60 * 1000).toISOString().slice(0, 16);
-  await pagina.locator('[name="inicio"]').fill(horario(Date.now() - 120000));
-  await pagina.locator('[name="fim"]').fill(horario(Date.now() + 600000));
-  await pagina.locator('[name="situacao"]').selectOption("aberto");
-  await pagina.locator('[name="regras"]').check();
-  await pagina
-    .getByRole("button", { name: "Salvar controle da votação" })
-    .click();
-  await expect(pagina.getByText("Controle da votação salvo.")).toBeVisible();
+  await expect(pagina.getByRole("heading", { name: "Controle de votação", exact: true })).toBeVisible();
+  assert.equal(await pagina.locator('[name="situacao"]').count(), 0, "Sem seletor manual de situação.");
+  // Horário de São Paulo, independente do fuso do navegador.
+  const horario = (valor) => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+    .format(new Date(valor)).replace(" ", "T");
+  await pagina.getByLabel("Data e horário de início").fill(horario(Date.now() - 120000));
+  await pagina.getByLabel("Data e horário de encerramento").fill(horario(Date.now() + 1200000));
+  await expect(pagina.locator(".verificacoes .pendente")).toHaveCount(0);
+  await proporcoes(pagina, "controle-votacao");
+  await pagina.getByRole("button", { name: "Salvar horários" }).click();
+  await expect(pagina.getByText(/Horários salvos/)).toBeVisible();
+  await expect(pagina.locator(".estado-votacao")).toHaveText("Aberta");
+  await expect(pagina.getByText("Encerra em")).toBeVisible();
+  // A verificação incluiu no índice as equipes cadastradas antes desta versão.
+  assert.ok(Object.keys((await db("configuracoes/amostratec/projetosAtivos", undefined, "GET")) || {}).length > 0);
   const visitantes = await navegador.newContext({
     viewport: { width: 390, height: 844 },
   });
@@ -552,15 +567,35 @@ try {
   assert.ok(transportesPublicos.every(caminho => ["/.lp", "/.ws"].includes(caminho)), "Somente transportes RTDB esperados.");
   await pagina.setViewportSize({ width: 1280, height: 900 });
   await pagina.getByRole("link", { name: "Dashboard", exact: true }).click();
-  await expect(pagina.locator(".indicadores strong")).toHaveText([
-    "2",
-    "1",
-    "1",
-  ]);
-  const baixar = pagina.waitForEvent("download");
+  await expect(pagina.locator(".indicadores strong")).toHaveText(["2","1","1","1","0","1","0"]);
+  // Exportação: menu com XLSX, PDF e CSV gerados no navegador (sem Functions nem APIs externas).
+  async function exportar(opcao) {
+    await pagina.getByRole("button", { name: "Exportar resultados" }).click();
+    const baixar = pagina.waitForEvent("download");
+    await pagina.getByRole("button", { name: opcao, exact: true }).click();
+    const arquivo = await baixar;
+    return { nome: arquivo.suggestedFilename(), dados: await readFile(await arquivo.path()) };
+  }
+  const download = await exportar("Exportar CSV (.csv)");
+  assert.equal(download.nome, "amostratec-resultados.csv");
+  const csv = download.dados.toString('utf8');
+  assert.ok(csv.startsWith("﻿"), "CSV com BOM UTF-8.");
+  for (const campo of ['Classificação popular','Classificação dos professores','Classificação geral','Percentual dos professores']) assert.ok(csv.includes(campo));
+  const planilha = await exportar("Exportar Excel (.xlsx)");
+  assert.equal(planilha.nome, "amostratec-resultados.xlsx");
+  assert.equal(planilha.dados.subarray(0, 2).toString("latin1"), "PK", "XLSX é um pacote ZIP válido.");
+  // Conteúdo compactado: abas, formatação e cálculos são verificados nos testes unitários (leitura com ExcelJS).
+  assert.ok(planilha.dados.includes(Buffer.from("xl/workbook.xml")) && planilha.dados.length > 5000, "XLSX com pasta de trabalho.");
+  const relatorioPdf = await exportar("Exportar PDF (.pdf)");
+  assert.equal(relatorioPdf.nome, "amostratec-resultados.pdf");
+  const textoPdf = new TextDecoder("windows-1252").decode(relatorioPdf.dados);
+  assert.ok(textoPdf.startsWith("%PDF-") && textoPdf.includes("Mostra Técnica — Relatório de resultados") && textoPdf.includes("RELATÓRIO PARCIAL"));
   await pagina.getByRole("button", { name: "Exportar resultados" }).click();
-  const download = await baixar;
-  assert.equal(download.suggestedFilename(), "amostratec-resultados.csv");
+  await pagina.getByRole("radio", { name: "Exportar somente os resultados filtrados" }).check();
+  const baixarFiltrado = pagina.waitForEvent("download");
+  await pagina.getByRole("button", { name: "Exportar CSV (.csv)", exact: true }).click();
+  assert.equal((await baixarFiltrado).suggestedFilename(), "amostratec-resultados-filtrados.csv");
+  console.log("Exportação XLSX, PDF e CSV (todos e filtrados) gerada no navegador aprovada.");
   await pagina.screenshot({
     path: "test-results/dashboard-desktop.png",
     fullPage: true, animations: "disabled",
@@ -600,7 +635,7 @@ try {
   await expect(visitanteGoogle.getByText(/Voto registrado com sucesso/)).toBeVisible();
   const votosGoogle = await db("votos/amostratec", undefined, "GET");
   assert.equal(Object.keys(votosGoogle).length, 2);
-  await expect(pagina.locator(".indicadores strong")).toHaveText(["2", "2", "2"]);
+  await expect(pagina.locator(".indicadores strong")).toHaveText(["2","2","2","2","0","2","0"]);
   // Progresso é confirmado pelo banco e recalculado sem F5.
   await eleitor.goto(origem + "/?predio=automotiva");
   await expect(eleitor.getByRole("heading", { name: "Selecione o turno e o curso" })).toBeVisible();
@@ -651,12 +686,100 @@ try {
   await expect(pagina.getByRole("heading", { name: "Equipe cadastrada durante votação", exact: true })).toBeVisible();
   assert.deepEqual(await db("votos", undefined, "GET"), votosAntesCadastro);
   await pagina.getByRole("link", { name: "Dashboard", exact: true }).click();
-  await expect(pagina.locator(".indicadores strong")).toHaveText(["5", "2", "3"]);
+  await expect(pagina.locator(".indicadores strong")).toHaveText(["5","2","3","2","0","3","0"]);
   console.log("Cadastro administrativo durante votação aberta aprovado; votos preservados.");
+  // Associações editáveis com votação aberta e votos: desativar pede confirmação e preserva tudo.
+  const antesAssociacao = { votos: await db("votos", undefined, "GET"), equipes: await db("equipes", undefined, "GET") };
+  // Visitante permanece na lista da categoria; as mudanças chegam em tempo real, sem recarregar.
+  await visitanteGoogle.goto(origem + `/equipes?predio=automotiva&categoria=${catNoite}`);
+  const projetoAssociacao = visitanteGoogle.locator(".card-projeto").filter({ hasText: "Projeto da noite" });
+  const telaAssociacao = (ativa) => ativa ? expect(projetoAssociacao).toBeVisible() : expect(projetoAssociacao).toHaveCount(0);
+  await telaAssociacao(true);
+  await pagina.getByRole("link", { name: "Organização", exact: true }).click();
+  await expect(pagina.getByText(/preservam os votos já\s+registrados/)).toBeVisible();
+  const caixaNoite = pagina.getByRole("checkbox", { name: "Automotiva · Mecânica · Noite", exact: true });
+  await expect(caixaNoite).toBeEnabled();
+  await expect(caixaNoite).toBeChecked();
+  await caixaNoite.click();
+  const dialogoAssociacao = pagina.getByRole("dialog", { name: "Desativar associação" });
+  await expect(dialogoAssociacao).toContainText("1 equipe cadastrada");
+  await dialogoAssociacao.getByRole("button", { name: "Desativar associação", exact: true }).click();
+  await expect(pagina.getByText("Associação desativada. Os votos já registrados foram preservados.")).toBeVisible();
+  await expect(caixaNoite).not.toBeChecked();
+  assert.equal(await db(`configuracoes/amostratec/associacoes/automotiva/${catNoite}`, undefined, "GET"), false);
+  assert.equal(await db(`configuracoes/amostratec/projetosAtivos/${catNoite}/automotiva`, undefined, "GET"), null);
+  assert.deepEqual(await db("votos", undefined, "GET"), antesAssociacao.votos);
+  assert.deepEqual(await db("equipes", undefined, "GET"), antesAssociacao.equipes);
+  // Visitante sem voto na categoria: o projeto da associação desativada some do fluxo em tempo real.
+  await telaAssociacao(false);
+  await caixaNoite.click();
+  await expect(pagina.getByText("Associação ativada. Os projetos ativos já podem receber votos.")).toBeVisible();
+  await expect(caixaNoite).toBeChecked();
+  assert.equal(await db(`configuracoes/amostratec/projetosAtivos/${catNoite}/automotiva/projeto-noite`, undefined, "GET"), true);
+  await telaAssociacao(true);
+  assert.deepEqual(await db("votos", undefined, "GET"), antesAssociacao.votos);
+  await pagina.getByRole("link", { name: "Dashboard", exact: true }).click();
+  console.log("Associações com votação aberta: desativação confirmada, reativação, fluxo do visitante e votos preservados aprovados.");
+  const docente = await conta('docente-visual', 'docente.senai.br');
+  const contextoDocente = await navegador.newContext({viewport:{width:390,height:844}});
+  const telaDocente = await contextoDocente.newPage(); observar(telaDocente);
+  await login(telaDocente,docente);
+  await expect(telaDocente.getByText('Professor — Júri Técnico',{exact:true})).toBeVisible();
+  assert.equal(await telaDocente.getByRole('button',{name:'Gerenciar administradores',exact:true}).count(),0);
+  await telaDocente.goto(origem+'/equipes?predio=mecatronica&categoria=amostratec_mecanica_tarde');
+  const projetoDocente=telaDocente.locator('.card-projeto').filter({hasText:'Equipe cadastrada durante votação'});
+  await projetoDocente.getByRole('button',{name:'Votar neste projeto',exact:true}).click();
+  await telaDocente.getByRole('button',{name:'Confirmar voto',exact:true}).click();
+  await expect(projetoDocente.getByRole('button',{name:'Voto confirmado',exact:true})).toBeVisible();
+  assert.equal((await db(`votos/amostratec/${docente.localId}/amostratec_mecanica_tarde`,undefined,'GET')).perfilVotante,'professor');
+  await pagina.getByLabel('Modalidade de classificação').selectOption('professor');
+  const resultadoDocente=pagina.getByLabel('Resultado de Equipe cadastrada durante votação',{exact:true});
+  await expect(resultadoDocente).toContainText('1º');
+  await expect(resultadoDocente).toContainText('100.0%');
+  await expect(resultadoDocente).toContainText('Público: 0 · Professores: 1 · Total: 1');
+  await proporcoes(pagina,'ranking-professores');
+  await pagina.getByLabel('Modalidade de classificação').selectOption('publico');
+  await expect(resultadoDocente).toContainText('0.0%');
+  await pagina.getByLabel('Modalidade de classificação').selectOption('geral');
+  await expect(resultadoDocente).toContainText('2º');
+  console.log('Professor: identificação automática, login, voto técnico, ranking em tempo real e modalidades independentes aprovados.');
+  // Promoção do professor pela interface: sem nova conta, senha ou sessão; voto histórico preservado.
+  const votoDocente = await db(`votos/amostratec/${docente.localId}/amostratec_mecanica_tarde`, undefined, 'GET');
+  await pagina.setViewportSize({ width: 1280, height: 900 });
+  await pagina.getByRole('button', { name: 'Gerenciar administradores', exact: true }).click();
+  const dialogoAdmin = pagina.getByRole('dialog');
+  await dialogoAdmin.getByLabel('Pesquisar').fill(docente.email);
+  await expect(dialogoAdmin.getByText('1 resultado')).toBeVisible();
+  await expect(dialogoAdmin.getByText('E-mail verificado')).toBeVisible();
+  await dialogoAdmin.getByRole('button', { name: 'Tornar administrador' }).click();
+  await expect(dialogoAdmin.getByText('Conceder acesso administrativo?')).toBeVisible();
+  await dialogoAdmin.getByRole('button', { name: 'Confirmar autorização' }).click();
+  await expect(dialogoAdmin.getByText(/agora é administrador/)).toBeVisible();
+  await expect(dialogoAdmin.getByText('Já autorizado')).toBeVisible();
+  await dialogoAdmin.getByRole('button', { name: 'Fechar' }).click();
+  const promovido = await db(`usuarios/${docente.localId}`, undefined, 'GET');
+  assert.equal(promovido.perfil, 'administrador');
+  assert.equal(promovido.email, docente.email);
+  assert.deepEqual(await db(`votos/amostratec/${docente.localId}/amostratec_mecanica_tarde`, undefined, 'GET'), votoDocente);
+  await expect(telaDocente.getByText('Administrador', { exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(resultadoDocente).toContainText('Professores: 1');
+  console.log('Promoção de professor a administrador pela interface aprovada; voto histórico e ranking preservados.');
+  // Controle: pausa vira retomada; encerramento exige confirmação e é definitivo.
+  await pagina.getByRole('button', { name: 'Pausar votação' }).click();
+  await expect(pagina.locator('.estado-votacao')).toHaveText('Pausada');
+  await pagina.getByRole('button', { name: 'Retomar votação' }).click();
+  await expect(pagina.locator('.estado-votacao')).toHaveText('Aberta');
+  await pagina.getByRole('button', { name: 'Encerrar votação' }).click();
+  await pagina.getByRole('button', { name: 'Confirmar encerramento' }).click();
+  await expect(pagina.locator('.estado-votacao')).toHaveText('Encerrada');
+  for (const nome of ['Pausar votação', 'Encerrar votação', 'Salvar horários']) await expect(pagina.getByRole('button', { name: nome })).toBeDisabled();
+  assert.equal((await db('configuracoes/amostratec/votacao', undefined, 'GET')).situacao, 'encerrado');
+  await pagina.screenshot({ path: 'test-results/controle-encerrado.png', fullPage: true, animations: 'disabled' });
+  console.log('Controle de votação: pausa, retomada e encerramento confirmados aprovados.');
   assert.deepEqual(proibidas, []);
   assert.deepEqual(erros, []);
   console.log(
-    "Navegador Edge: login, Google simulado por popup e perfil novo, dashboard vazio, 2 QR Codes, cadastro/foto 1200x675, edição, voto persistido, recarregamento, ranking, CSV e larguras 320–1280 px aprovados. Visitante: conexão RTDB compartilhada para progresso e zero chamadas Functions/Storage.",
+    "Navegador Edge: login, Google simulado, perfis público/docente, dashboard, QR Codes, cadastro/foto, edição, voto gravado diretamente e validado pelas regras, recarregamento, ranking, CSV e responsividade aprovados. Leituras RTDB compartilhadas, sem Storage.",
   );
 } catch (erro) {
   await pagina

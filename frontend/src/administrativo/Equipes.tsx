@@ -1,13 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { estadoVotacao } from "../contratos/mostra";
+import { agoraServidor } from "../servicos/rest";
 import type { FormEvent } from "react";
 import { salvarFotografia } from "../servicos/imagens";
-import { ImagePlus, Pencil, Plus, Trash2 } from "lucide-react";
+import { Archive, ImagePlus, Pencil, Plus, Trash2 } from "lucide-react";
+import { useResultados } from './Resultados';
 import { useMostra } from "../organizacao/Mostra";
 import { Aviso, FotoProjeto, Modal } from "../componentes/Interface";
 import { executar, mensagem } from "../servicos/dados";
 import type { Equipe } from "../tipos";
 export default function Equipes() {
   const mostra = useMostra();
+  const resultados = useResultados();
+  const [situacao, definirSituacao] = useState('ativas');
+  const [acao, definirAcao] = useState<'removerEquipe' | 'arquivarEquipe'>('removerEquipe');
+  const bloqueio = useRef(false);
   const [busca, definirBusca] = useState("");
   const [predio, definirPredio] = useState("");
   const [curso, definirCurso] = useState("");
@@ -43,7 +50,9 @@ export default function Equipes() {
     definirEdicao(equipe);
   }
   const categoriasValidas = mostra.categorias.filter(
-    (c) => mostra.configuracao.associacoes?.[predioFormulario]?.[c.id],
+    (c) => mostra.configuracao.associacoes?.[predioFormulario]?.[c.id] ||
+      // A equipe em edição mantém a própria categoria, mesmo com a associação desativada.
+      (edicao?.categoriaId === c.id && edicao.predioId === predioFormulario),
   );
   async function salvar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -88,12 +97,13 @@ export default function Equipes() {
     }
   }
   async function remover() {
-    if (!remocao || ocupado) return;
+    if (!remocao || bloqueio.current) return;
+    bloqueio.current = true;
     definirOcupado(true);
     definirAviso("");
     try {
       const retorno = (await executar("administrar", {
-        operacao: "removerEquipe",
+        operacao: acao,
         id: remocao.id,
       })) as { data: { arquivada?: boolean } };
       definirRemocao(null);
@@ -105,12 +115,18 @@ export default function Equipes() {
     } catch (erro) {
       definirAviso(mensagem(erro));
     } finally {
+      bloqueio.current = false;
       definirOcupado(false);
     }
   }
+  const votacaoAberta = estadoVotacao(mostra.votacao, agoraServidor()) === 'aberta';
+  const consultaVotosIndisponivel = resultados.carregando || !!resultados.erro || resultados.recebido === false || resultados.confirmado === false;
+  // Sem índice de votos por equipe verificável nas regras: exclusão só antes do primeiro voto da edição.
+  const edicaoComVotos = Object.keys(resultados.dados || {}).length > 0;
   const filtradas = mostra.equipes.filter((e) => {
     const categoria = mostra.categorias.find((c) => c.id === e.categoriaId);
     return (
+      (situacao === 'todas' || (situacao === 'ativas' ? e.ativa : !e.ativa)) &&
       e.nomeProjeto.toLocaleLowerCase().includes(busca.toLocaleLowerCase()) &&
       (!predio || e.predioId === predio) &&
       (!curso || categoria?.cursoId === curso) &&
@@ -132,6 +148,9 @@ export default function Equipes() {
       </div>
       {aviso && !edicao && !remocao && <Aviso>{aviso}</Aviso>}
       <div className="filtros">
+        <select aria-label="Filtrar situação das equipes" value={situacao} onChange={e => definirSituacao(e.target.value)}>
+          <option value="ativas">Equipes ativas</option><option value="arquivadas">Equipes arquivadas</option><option value="todas">Todas as equipes</option>
+        </select>
         <input
           aria-label="Buscar projeto"
           placeholder="Buscar projeto"
@@ -208,15 +227,17 @@ export default function Equipes() {
                   <button className="secundario" onClick={() => editar(e)}>
                     <Pencil size={16} /> Editar
                   </button>
+                  {e.ativa && <button className="secundario" disabled={ocupado} onClick={() => { definirAviso(''); definirAcao('arquivarEquipe'); definirRemocao(e); }}><Archive size={16} /> Arquivar equipe</button>}
                   <button
                     className="destrutivo"
                     disabled={ocupado}
                     onClick={() => {
                       definirAviso("");
+                      definirAcao('removerEquipe');
                       definirRemocao(e);
                     }}
                   >
-                    <Trash2 size={16} /> Remover
+                    <Trash2 size={16} /> Excluir equipe
                   </button>
                 </div>
               </div>
@@ -370,16 +391,20 @@ export default function Equipes() {
       )}
       {remocao && (
         <Modal
-          titulo="Remover equipe"
+          titulo={acao === 'removerEquipe' ? 'Excluir equipe' : 'Arquivar equipe'}
           ocupado={ocupado}
           fechar={() => definirRemocao(null)}
         >
           <p>
-            Remover <strong>{remocao.nomeProjeto}</strong>?
+            {acao === 'removerEquipe' ? 'Excluir' : 'Arquivar'} <strong>{remocao.nomeProjeto}</strong>?
           </p>
           <p>
-            A equipe será arquivada. Após o primeiro voto, o banco protege a
-            participação e recusa o arquivamento.
+            {votacaoAberta ? 'Pause ou encerre a votação antes de excluir ou arquivar uma equipe.'
+              : acao === 'arquivarEquipe' ? 'A equipe deixará de receber novos votos. Seus dados, fotografia e votos serão preservados no histórico.'
+              : consultaVotosIndisponivel ? 'A consulta oficial de votos está indisponível. Aguarde a conexão para excluir.'
+              : edicaoComVotos
+                ? 'A edição já possui votos. Exclusões definitivas só são permitidas antes do primeiro voto da edição; arquive a equipe para preservar o histórico.'
+                : 'Nenhum voto foi registrado nesta edição. A exclusão da equipe e de sua fotografia interna será permanente.'}
           </p>
           {aviso && <Aviso erro>{aviso}</Aviso>}
           <div className="acoes-modal">
@@ -390,8 +415,8 @@ export default function Equipes() {
             >
               Cancelar
             </button>
-            <button className="destrutivo" disabled={ocupado} onClick={remover}>
-              {ocupado ? "Aguarde…" : "Confirmar remoção"}
+            <button className="destrutivo" disabled={ocupado || votacaoAberta || (acao === 'removerEquipe' && (consultaVotosIndisponivel || edicaoComVotos))} onClick={remover}>
+              {ocupado ? "Aguarde…" : acao === 'removerEquipe' ? 'Confirmar exclusão' : 'Confirmar arquivamento'}
             </button>
           </div>
         </Modal>

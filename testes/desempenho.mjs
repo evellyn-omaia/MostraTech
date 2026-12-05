@@ -211,11 +211,7 @@ try {
     await pagina.waitForFunction(
       () => !document.body.innerText.includes("Carregando dados"),
     );
-    await expect(pagina.locator(".indicadores strong")).toHaveText([
-      "0",
-      "0",
-      "0",
-    ]);
+    await expect(pagina.locator(".indicadores strong")).toHaveText(["0","0","0","0","0","0","0"]);
     await expect(
       pagina.getByRole("button", { name: "Exportar resultados" }),
     ).toBeEnabled();

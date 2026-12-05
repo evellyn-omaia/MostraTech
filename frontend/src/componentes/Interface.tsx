@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { consultar } from "../servicos/rest";
+import { requisitar } from "../servicos/rest";
 import { X, ImageOff } from "lucide-react";
 const logoLocalDisponivel = Object.keys(import.meta.glob("/public/marca/senai-oficial.svg")).length > 0;
 
@@ -34,6 +34,19 @@ export function Marca({ login = false }: { login?: boolean }) {
     </div>
   );
 }
+// Fotografias mudam raramente: cache em memória por revisão evita baixar de novo (cota de download do Spark).
+const fotos = new Map<string, Promise<string>>();
+function carregarFoto(id: string, revisao?: number) {
+  const chave = `${id}:${revisao ?? ""}`;
+  let foto = fotos.get(chave);
+  if (!foto) {
+    foto = requisitar<{ conteudo: string } | null>(`imagens/${id}`).then((v) => v?.conteudo || "");
+    foto.catch(() => fotos.delete(chave));
+    fotos.set(chave, foto);
+    if (fotos.size > 80) fotos.delete(fotos.keys().next().value!);
+  }
+  return foto;
+}
 export function FotoProjeto({
   url,
   nome,
@@ -58,10 +71,10 @@ export function FotoProjeto({
     if (!url?.startsWith("rtdb:")) return;
     const carregar = () => {
       definirCarregando(true);
-      consultar<{ conteudo: string } | null>(`imagens/${url.slice(5)}`).then(
-        (valor) => {
+      carregarFoto(url.slice(5), revisao).then(
+        (conteudo) => {
           if (vigente) {
-            definirFonte(valor?.conteudo || "");
+            definirFonte(conteudo);
             definirCarregando(false);
           }
         },
@@ -128,10 +141,14 @@ export function Modal({
   const tituloId = useId();
   useEffect(() => {
     const anterior = document.activeElement as HTMLElement | null;
-    dialogo.current?.showModal();
+    const elemento = dialogo.current;
+    elemento?.showModal();
     const anteriorOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
+      // Fora de um dialog modal aberto, o elemento de origem ainda está inerte.
+      // Fechar antes de devolver o foco também atende o novo formulário administrativo.
+      elemento?.close();
       document.body.style.overflow = anteriorOverflow;
       anterior?.focus();
     };

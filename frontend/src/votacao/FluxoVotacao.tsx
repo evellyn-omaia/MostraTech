@@ -26,13 +26,14 @@ import { useSessao } from "../autenticacao/Sessao";
 import { executar, mensagem, useRegistro } from "../servicos/dados";
 import { Aviso, FotoProjeto, Modal } from "../componentes/Interface";
 import type { Equipe, Voto } from "../tipos";
-import { votacaoAberta } from "../contratos/mostra";
+import { estadoVotacao, votacaoAberta } from "../contratos/mostra";
 import { ProgressoVotacao } from "./ProgressoVotacao";
 import { categoriasElegiveis } from "./progresso";
 import { agoraServidor } from "../servicos/rest";
 import { signOut } from "firebase/auth";
 import { autenticacao } from "../configuracoes/firebase";
 import { Voltar } from "../componentes/Voltar";
+import VerificacaoEmail from "./VerificacaoEmail";
 const instrucoes = [
   { icone: MapPin, titulo: "Explore os projetos", texto: "Visite os prédios e conheça os projetos desenvolvidos pelos alunos." },
   { icone: Vote, titulo: "Vote em cada categoria", texto: "Você deverá votar em uma equipe de cada curso e de cada turno participante da mostra." },
@@ -44,7 +45,9 @@ export default function FluxoVotacao() {
   const mostra = useMostra();
   const navegar = useNavigate();
   const { pathname } = useLocation();
-  const { conta } = useSessao();
+  const { conta, verificado: verificadoSessao } = useSessao();
+  // Sem e-mail confirmado: somente a página de instruções, com a verificação; votos ficam bloqueados.
+  const verificado = verificadoSessao ?? !!conta?.emailVerified;
   const chaveInstrucoes = `instrucoes:${conta?.uid}:${conta?.metadata?.lastSignInTime || "sessao"}`;
   const [instruido, definirInstruido] = useState(() => sessionStorage.getItem(chaveInstrucoes) === "sim");
   const [detalhes, definirDetalhes] = useState<Equipe | null>(null);
@@ -116,15 +119,16 @@ export default function FluxoVotacao() {
     }
   }
   if (mostra.carregando) return null;
-  if (!instruido || pathname === "/instrucoes") return <main className="pagina-publica instrucoes">
+  if (!instruido || pathname === "/instrucoes" || !verificado) return <main className="pagina-publica instrucoes">
     <Voltar destino="o login" acao={() => { signOut(autenticacao).catch(erro => definirAviso(mensagem(erro))); }} />
     <p className="sobretitulo">AmostraTec · Mostra Técnica do SENAI</p>
     <h1>Como funciona a votação?</h1>
     <p className="contexto">Conheça os projetos e escolha suas equipes favoritas!</p>
+    <VerificacaoEmail />
     <ol className="passos-votacao">{instrucoes.map(({ icone: Icone, titulo, texto }, i) => (
       <li key={titulo}><Icone size={23} /><div><small>0{i + 1}</small><h2>{titulo}</h2><p>{texto}</p></div></li>
     ))}</ol>
-    <button disabled={votos.carregando || !!votos.erro} onClick={() => {
+    <button disabled={!verificado || votos.carregando || !!votos.erro} onClick={() => {
       sessionStorage.setItem(chaveInstrucoes, "sim"); definirInstruido(true);
       navegar(predio ? "/categorias" + contexto() : "/predios", { replace: true });
     }}>{Object.keys(votos.dados || {}).length ? "Continuar votação" : "Começar votação"} <ArrowRight size={18} /></button>
@@ -273,11 +277,8 @@ export default function FluxoVotacao() {
                 ) : (
                   !aberta && (
                     <Aviso>
-                      {mostra.votacao.situacao === "encerrado" ||
-                      (mostra.votacao.fimVotacao > 0 &&
-                        agora > mostra.votacao.fimVotacao)
-                        ? "A votação foi encerrada."
-                        : "A votação ainda não está aberta."}
+                      {{ encerrada: "A votação foi encerrada.", pausada: "A votação está pausada pela organização. Aguarde a retomada." }[
+                        estadoVotacao(mostra.votacao, agora) as string] || "A votação ainda não está aberta."}
                     </Aviso>
                   )
                 )}

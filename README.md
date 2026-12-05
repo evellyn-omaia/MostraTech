@@ -2,17 +2,19 @@
 
 Sistema de votação da Mostra Técnica do SENAI. O público e os professores conhecem os projetos e registram uma escolha por curso e turno; a organização acompanha os resultados no painel administrativo.
 
-Frontend estático em React, TypeScript, Vite e CSS, com Firebase Authentication e Realtime Database no plano Spark. A hospedagem prevista é o Vercel; Firebase Hosting estático permanece como alternativa. Não há Functions, Firebase Storage, Blob, banco Vercel ou backend próprio. O orçamento de operação é R$ 0,00, respeitando as cotas e condições dos planos gratuitos.
+Frontend estático em React, TypeScript, Vite e CSS, com Firebase Authentication e Realtime Database no **plano Spark (gratuito)**. A hospedagem prevista é o Vercel; Firebase Hosting estático permanece como alternativa. Não há Cloud Functions, Firebase Storage, tarefas agendadas, Blob, banco Vercel ou backend próprio: todas as garantias de integridade ficam nas Security Rules, usando o horário oficial do servidor (`now`). O orçamento de operação é R$ 0,00, respeitando as cotas do plano gratuito.
+
+Esta pasta é a raiz da aplicação e do repositório Git. Execute os comandos abaixo a partir dela. Consulte `documentacao/correcoes-administrativas.txt` para o relatório técnico da adaptação ao Spark, limitações das Security Rules e sequência de implantação. A pasta `functions/` é um resíduo não utilizado da versão anterior (não referenciada pelo `firebase.json`).
 
 ## Funcionalidades
 
 | Perfil | Recursos |
 | --- | --- |
 | Público | E-mail/senha ou Google, cadastro público, confirmação de e-mail, projetos por prédio/curso/turno, detalhes com fotografia, voto imutável e progresso individual |
-| Professores | Mesmo fluxo de votação, com perfil autorizado pela organização; votos identificados separadamente no ranking |
-| Administradores | Cadastro e edição de equipes/fotos, organização dos cursos e turnos, controle do período, QR Codes com download PNG, ranking em tempo real e exportação CSV |
+| Professores | Identificados automaticamente pelo e-mail **verificado** do domínio exato `@docente.senai.br`; mesmo fluxo de votação, com votos separados no ranking (Júri dos Professores) |
+| Administradores | Cadastro, edição, arquivamento e exclusão de equipes/fotos, organização dos cursos e turnos, controle de votação (agendamento, pausa/retomada, encerramento), gerenciamento de administradores, QR Codes, ranking em tempo real e exportação CSV |
 
-O autocadastro nunca concede perfil de professor ou administrador. Administradores não votam como administradores. A contagem é simples e separada por perfil; não há ponderação docente definida. Não existe botão ou operação de apagar votos pela aplicação.
+O autocadastro concede somente o perfil derivado do token (público ou professor) e nunca o de administrador. Administradores existentes são autorizados pelo botão **Gerenciar administradores**: o futuro administrador cria a própria conta, confirma o e-mail e entra; um administrador ativo o autoriza. Administradores existentes nunca são rebaixados. Administradores não votam como administradores. A contagem é simples e separada por perfil; não há ponderação docente definida. Não existe botão ou operação de apagar votos pela aplicação.
 
 ## Fluxo de votação
 
@@ -101,7 +103,7 @@ Para testes integrados, instale o Firebase CLI e disponibilize Java 21. O Edge d
 
 ```powershell
 node --test testes/migracao.test.mjs
-firebase emulators:exec --only auth,database --project demo-amostratec-test 'node --test testes/emuladores.test.mjs'
+firebase emulators:exec --only auth,database --project demo-amostratec-test 'node --test --test-concurrency=1 testes/emuladores.test.mjs testes/professores.test.mjs testes/administracao.test.mjs'
 $env:MODO_NAVEGADOR = 'producao'
 firebase emulators:exec --only auth,database --project demo-amostratec-test 'node testes/navegador.mjs'
 firebase emulators:exec --only auth,database --project demo-amostratec-test 'node testes/inicializacao.mjs'
@@ -154,8 +156,9 @@ Publicar o frontend no Vercel **não publica as regras do Firebase**. Não abra 
 
 - Regras negam acesso por padrão. Votantes leem apenas seus próprios votos; só administradores ativos consultam os votos da mostra e resultados.
 - A escrita de um voto só cria um registro inexistente por usuário/categoria, durante o período autorizado. Identidade, perfil, e-mail confirmado quando necessário, equipe, categoria, associação e timestamp são validados no servidor.
-- A criação de equipes em categorias já configuradas é permitida ao administrador durante a votação. A participação de equipes existentes, associações e categorias continua protegida após o primeiro voto; nome, descrição e foto permanecem editáveis.
-- Perfis administrativos/docentes são concedidos manualmente por operador autorizado no Firebase Console, nunca pelo cadastro público. Os arquivos de exemplo não devem ser importados sobre dados existentes.
+- A votação tem um único controle global: horários de início e encerramento (America/Sao_Paulo) liberam e bloqueiam os votos automaticamente pelas regras; a pausa não altera o horário final; o encerramento é definitivo. Exclusão definitiva de equipe só antes do primeiro voto da edição; arquivamento fora do período efetivamente aberto, preservando votos.
+- A criação de equipes em categorias já configuradas é permitida ao administrador durante a votação. Mover equipes existentes entre prédios ou categorias continua bloqueado após o primeiro voto; nome, descrição e foto permanecem editáveis. Associações entre prédios, cursos e turnos podem ser alteradas por administradores ativos a qualquer momento: desativar impede novos votos nas equipes daquela associação sem apagar equipes, fotografias ou votos.
+- O administrador inicial é provisionado por operador autorizado. Professores são identificados pelas regras a partir do token (domínio exato e e-mail verificado). Novos administradores são promovidos por um administrador ativo, sem troca de senha ou de sessão; quem foi promovido pelo painel só atua com o e-mail autenticado verificado. Não há autoelevação. Os arquivos de exemplo não devem ser importados sobre dados existentes.
 - Não há exclusão de votos ou resultados pela aplicação. A limpeza manual no Firebase Console exige conta autorizada do projeto, votação pausada, backup e revisão dos caminhos; preserve usuários, equipes, categorias e configurações. O Console usa privilégios do projeto, não as permissões do aplicativo.
 - Antes de manutenção, exporte a raiz do Realtime Database pelo Console e guarde o backup protegido fora do Git. Não restaure a raiz sobre votos novos. [Guia técnico](documentacao/operacao.md) descreve migração aditiva, recuperação e limites.
 - Use somente recursos institucionais autorizados para a marca. O ponto de integração existente é `frontend/public/marca/senai-oficial.svg`; a orientação da pasta foi preservada. Nenhum novo logo foi criado.

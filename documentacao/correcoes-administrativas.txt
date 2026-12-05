@@ -1,0 +1,158 @@
+MOSTRATECH — ADAPTAÇÃO AO PLANO SPARK (SEM CLOUD FUNCTIONS)
+Data: 05/12/2026. Ponto de recuperação local: branch recuperacao/pre-spark-2026-12-05
+(estado anterior completo, incluindo a versão com Functions; sem credenciais).
+
+1. Arquitetura
+Firebase Authentication + Realtime Database + Security Rules + hospedagem estática.
+Sem Cloud Functions, Storage, tarefas agendadas ou serviços pagos. Toda garantia de
+integridade está em database.rules.json, avaliada pelo servidor com o horário oficial
+(now). Escritas compostas usam PATCH multi-caminho na raiz (servicos/rest.ts,
+atualizarRaiz): o banco aplica tudo ou nada e avalia as regras de cada caminho sobre
+o estado resultante (newData). Escritas no RTDB são serializadas: cada uma é validada
+contra o estado já confirmado, o que elimina disputas entre voto, exclusão e abertura.
+firebase.json do repositório não referencia mais functions. A pasta functions/ ficou
+sem uso. O firebase.json da pasta externa (não alterado) ainda aponta para
+MostraTech/functions: não publicar a partir dela.
+
+2. Login e identificação de professores
+O próprio titular cria/sincroniza usuarios/{uid} (servicos/perfil.ts). As regras aceitam
+somente perfil = professor quando auth.token.email_verified == true e o e-mail do token
+corresponde a ^[^@]+@docente[.]senai[.]br$ (domínio exato); caso contrário, publico.
+Sincronização: a cada login o perfil e o e-mail acompanham o token (troca de e-mail
+institucional rebaixa professor a público; verificação posterior promove a professor).
+Não podem ser alterados: id, nome, ativo, criadoEm. Contas inativas e administradores
+nunca são modificados pelo cliente. verificacaoEmail {email, registradoEm} só é gravada
+pelo titular com e-mail verificado e igual ao do token.
+O voto exige perfilVotante igual ao perfil gravado E coerente com o token no momento.
+
+3. Administradores
+Existentes (sem autorizacaoAdministrativa) mantêm UID, dados, senha, permissões e situação,
+mesmo com e-mail não verificado. Promoção: botão "Gerenciar administradores" (antes de
+Sair) → listagem (somente administradores ativos podem ler usuarios), pesquisa, filtros,
+ordenação, quantidade e confirmação. A regra exige: solicitante administrador ativo;
+alvo diferente do solicitante, ativo, publico/professor, verificacaoEmail.email == email;
+somente perfil e autorizacaoAdministrativa {porUsuarioId: auth.uid, registradoEm: now}
+mudam. Administradores promovidos só atuam com e-mail do token verificado e igual ao
+autorizado. Senhas, sessões e votos não são alterados; administradores não votam.
+Auditoria (auditoria/{id}) é gravada na mesma escrita, com autor = auth.uid, uma única vez.
+
+4. Controle de votação (configuracoes/{edição}/votacao)
+Um controle global: início, encerramento, situação. Estados efetivos: Não agendada,
+Agendada, Aberta, Pausada, Encerrada. Transições permitidas pelas regras:
+- Salvar horários: fim > início > 0, fim futuro; após o início, o início fica fixo; exige
+  as verificações abaixo. Em pausa, salvar mantém a pausa.
+- Pausar/Retomar: somente a situação muda (horários idênticos). Retomar repete as verificações.
+- Encerrar: definitivo. Encerrada (ou com fim atingido, inclusive durante a pausa) não
+  aceita retomada nem novos horários; apenas o registro de encerramento.
+Votos: aceitos somente com situação aberto e início ≤ now ≤ fim (liberação e bloqueio
+automáticos, sem agendador).
+
+5. Verificações do agendamento
+Garantidas pelas regras: horários válidos; existência de ao menos um projeto ativo
+indexado; para cada categoria obrigatória ativa das 6 combinações oficiais (cursos
+automotiva/mecanica/mecatronica × turnos tarde/noite): mapeamento curso_turno, curso e
+turno ativos e ao menos um projeto ativo. O índice configuracoes/{edição}/projetosAtivos/
+{categoria}/{prédio}/{equipe} só aceita equipes ativas, coerentes, de prédio ativo e
+associado; não pode perder entrada válida; equipes não podem ser criadas, arquivadas,
+movidas ou excluídas sem atualizá-lo na mesma escrita; associação só é desligada junto
+com a retirada das entradas dela no índice (mesma escrita). Equipes antigas (sem índice)
+são indexadas automaticamente pelo painel antes de agendar, retomar, arquivar ou excluir.
+No painel, o controle mostra apenas "Tudo pronto para a votação." ou as pendências; as
+verificações aprovadas ficam em "Ver detalhes das verificações". Associação desativada de
+propósito não é pendência.
+
+5.1 Associações (página Organização)
+Administradores ativos (inclusive professores promovidos) marcam e desmarcam associações em
+qualquer estado da votação, com ou sem votos. Desmarcar grava associação = false e retira as
+equipes dela do índice numa única escrita; equipes, fotografias e votos não são tocados. As
+regras de voto exigem associação ativa, portanto novos votos nessas equipes são recusados;
+votos e classificação anteriores permanecem. Marcar novamente devolve ao índice as equipes
+ativas e libera os votos (um por categoria continua garantido). Alterar associação não muda
+a votação: encerrada continua encerrada. Equipes de associação desativada continuam
+editáveis e arquiváveis no mesmo prédio/categoria; não é possível criar equipe nem mover
+equipe para uma associação desativada. Usuários comuns e professores não alteram associações.
+Desmarcar associação com equipes cadastradas pede confirmação na interface.
+Observação: retomar uma votação pausada continua exigindo projetos nas categorias
+obrigatórias; desativar todas as associações de uma categoria obrigatória durante a pausa
+impede a retomada até que uma seja reativada.
+
+6. Equipes
+Criação exige índice. Exclusão definitiva: votação não efetivamente aberta e nenhum voto
+na edição (não há como provar em regras a ausência de votos por equipe sem varrer os votos),
+com remoção atômica do índice e da foto interna rtdb:{id}. Arquivamento: fora do período
+efetivamente aberto, preserva votos; não pode esvaziar categoria obrigatória enquanto a
+votação estiver agendada/aberta/pausada e não encerrada (equipes fora do índice, por
+associação desativada, não contam para essa proteção). Votos nunca são apagados.
+
+7. Limitações das Security Rules (documentadas)
+- As regras não percorrem coleções: categorias fora das 6 combinações oficiais não têm a
+  verificação "obrigatória com projetos" garantida (o painel a mostra). Acrescentar cursos
+  ou turnos exige atualizar database.rules.json.
+- "Associações" é garantida por invariante do índice; equipes antigas não indexadas não
+  contam como projetos até serem indexadas (comportamento conservador).
+- Exclusão por equipe com votos de outras equipes na edição é recusada (somente arquivamento).
+- Prédios, cursos e turnos continuam somente via Console; alterações pelo Console ignoram
+  as regras e podem quebrar invariantes.
+- Mudança de e-mail sem novo login: o perfil gravado só é sincronizado no próximo login ou
+  em "Atualizar acesso"; enquanto isso, as regras recusam votos incoerentes com o token.
+- Contas legadas sem verificacaoEmail aparecem como "E-mail não verificado" até entrarem
+  novamente após confirmar o e-mail.
+
+8. Desempenho (Spark)
+Removido o SDK firebase/functions do bundle. Login: sem GET extra e sem reload quando o
+e-mail já está verificado. Fotos: cache em memória por revisão (evita novos downloads de
+até ~270 KB ao navegar). Listagem de usuários sob demanda, sem listener. Verificação de
+votos para exclusão por consulta rasa (shallow). Listeners e caches existentes preservados.
+
+9. Execução local (pasta MostraTech/MostraTech; Java 21 e Firebase CLI)
+  npm ci --prefix frontend
+  npm test --prefix frontend
+  npm run typecheck --prefix frontend
+  npm run lint --prefix frontend
+  npm run build --prefix frontend
+  node --test testes/producao.test.mjs testes/migracao.test.mjs
+  firebase emulators:exec --only auth,database --project demo-amostratec-test "node --test --test-concurrency=1 testes/emuladores.test.mjs testes/professores.test.mjs testes/administracao.test.mjs"
+  firebase emulators:exec --only auth,database --project demo-amostratec-test "node testes/navegador.mjs"
+  firebase emulators:exec --only auth,database --project demo-amostratec-test "node testes/inicializacao.mjs"
+  firebase emulators:exec --only auth,database --project demo-amostratec-test "node testes/desempenho.mjs"
+Testes integrados usam somente o projeto demo-amostratec-test e dados sintéticos.
+
+10. Publicação (NÃO executada; requer autorização)
+Com a votação pausada e backup exportado: publicar regras e frontend juntos.
+  firebase deploy --only database --project SEU_PROJETO_FIREBASE
+  npm run build --prefix frontend  (publicar frontend/dist na hospedagem atual)
+Nunca usar "firebase deploy" sem --only. Publicar só o frontend sem as regras impede o
+cadastro automático de professores, a promoção de administradores e o novo controle de
+votação; publicar só as regras deixa o frontend antigo incompatível (ex.: equipes sem índice).
+Após publicar, administradores e professores devem entrar uma vez para sincronizar o perfil.
+
+11. Verificação de e-mail na página de instruções
+Contas sem e-mail confirmado entram no sistema e ficam na página "Como funciona a votação?",
+que mostra "Confirme seu e-mail" (passos, aviso de spam, "Reenviar e-mail" e "Já confirmei meu
+e-mail"); qualquer outra rota volta para essa página e "Começar votação" fica desabilitado.
+Reenvio: sendEmailVerification (Firebase Authentication), intervalo mínimo de 60 s guardado no
+navegador por conta (vale após recarregar) e mensagem própria para o limite do Firebase
+(auth/too-many-requests). "Já confirmei": recarrega a conta, renova o token quando a
+verificação muda e sincroniza usuarios/{uid} (servicos/perfil.ts), sem novo login. E-mail
+exato @docente.senai.br confirmado passa a professor. Contas verificadas veem só o indicador
+verde. Administradores existentes não passam por essa página e não são alterados.
+As Security Rules continuam recusando votos de contas sem e-mail verificado.
+Teste de ponta a ponta: node testes/verificacao-email.mjs (via emulators:exec).
+
+12. Exportação de resultados (Dashboard)
+Menu "Exportar resultados" com Excel (.xlsx), PDF (.pdf) e CSV (.csv), escolhendo entre todos
+os resultados e somente os filtrados (prédio, curso, turno e modalidade). Gerado no navegador
+com bibliotecas MIT carregadas sob demanda (ExcelJS; jsPDF + jspdf-autotable): sem Functions,
+sem APIs externas, compatível com Spark e Vercel. Os cálculos usam a mesma função classificar
+do ranking; o filtro de prédio só oculta linhas (classificação da categoria completa).
+Nenhum dado de eleitor é exportado (somente projetos e contagens).
+- XLSX: abas Resumo geral, Classificação geral, Júri Popular e Júri dos Professores
+  (filtrado: resumo e a modalidade escolhida); cabeçalho azul institucional, filtros,
+  linha de cabeçalho congelada, larguras automáticas, percentual formatado, empates e
+  primeiros colocados destacados.
+- PDF: A4, faixa institucional (SVG oficial de /public/marca quando incluído; senão o texto
+  SENAI, como na interface), título, emissão, situação, indicadores, seções por curso e
+  turno em cada modalidade, empates e líderes destacados, linhas nunca divididas entre
+  páginas, cabeçalho repetido, numeração e aviso de RELATÓRIO PARCIAL antes do encerramento.
+- CSV: colunas e proteção contra fórmulas preservadas; UTF-8 com BOM, ponto e vírgula e
+  vírgula decimal (Excel em português).

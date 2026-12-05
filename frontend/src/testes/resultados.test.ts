@@ -43,6 +43,25 @@ const resumo = agregarVotos({
 }, equipes);
 
 describe("Contratos e resultados", () => {
+  it('classificações popular e docente independentes, sem pesos e com empate geral',()=>{
+    const voto=(equipeId:string,perfilVotante:string)=>({equipeId,perfilVotante}) as Voto;
+    const r=agregarVotos({p1:{c:voto('a','publico')},p2:{c:voto('a','publico')},d1:{c:voto('a','professor')},d2:{c:voto('b','professor')},d3:{c:voto('b','professor')},d4:{c:voto('b','professor')}},equipes);
+    expect(classificar(equipes,r).map(e=>[e.posicao,e.percentual,e.empate])).toEqual([[1,50,true],[1,50,true]]);
+    expect(classificar(equipes,r,'publico')[0]).toMatchObject({id:'a',posicao:1,percentual:100,votosModalidade:2,total:3});
+    expect(classificar(equipes,r,'professor')[0]).toMatchObject({id:'b',posicao:1,percentual:75,votosModalidade:3,total:3});
+  });
+  it('cada UID conta uma vez por perfil histórico; categorias nunca compartilham denominador',()=>{
+    const projetos=[...equipes,{...equipes[0],id:'c',categoriaId:'outra',ativa:false}];
+    const r=agregarVotos({mesmaPessoa:{c1:{equipeId:'a',perfilVotante:'publico'} as Voto,c2:{equipeId:'c',perfilVotante:'publico'} as Voto,c3:{equipeId:'b',perfilVotante:'professor'} as Voto}},projetos);
+    expect(r).toMatchObject({pessoas:1,pessoasPublico:1,pessoasProfessor:1,votosPublico:2,votosProfessor:1,votos:3});
+    expect(classificar(projetos,r).find(e=>e.id==='c')).toMatchObject({ativa:false,posicao:1,percentual:100});
+  });
+  it('não atribui perfil arbitrário a votos antigos e preserva-os no total geral',()=>{
+    const r=agregarVotos({legado:{c:{equipeId:'a'} as Voto}},equipes);
+    expect(r).toMatchObject({votos:1,votosSemPerfil:1,votosPublico:0,votosProfessor:0});
+    expect(classificar(equipes,r)[0]).toMatchObject({total:1,percentual:100});
+    expect(classificar(equipes,r,'professor').every(e=>e.votosModalidade===0 && !e.empate)).toBe(true);
+  });
   it("votos originais contam pessoas distintas uma vez e preservam perfis", () => {
     const voto = (equipeId: string, perfilVotante = "publico") =>
       ({ equipeId, perfilVotante }) as Voto;
@@ -96,7 +115,7 @@ describe("Contratos e resultados", () => {
     );
     expect(csv.startsWith("\ufeff")).toBe(true);
     expect(csv).toContain("'=FORMULA");
-    expect(csv).toContain("Professores");
+    expect(csv).toContain("Votos dos professores");
     expect(csv).not.toContain("usuarioId");
     expect(csv).not.toContain("email");
   });

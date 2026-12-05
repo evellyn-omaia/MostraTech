@@ -20,8 +20,10 @@ export async function requisitar<T>(
   caminho: string,
   metodo = "GET",
   corpo?: unknown,
+  parametros: Record<string, string> = {},
 ): Promise<T> {
   if (
+    !(caminho === "" && metodo === "PATCH") &&
     !caminho
       .split("/")
       .every(
@@ -51,6 +53,7 @@ export async function requisitar<T>(
   );
   if (emulador)
     url.searchParams.set("ns", new URL(base).hostname.split(".")[0]);
+  for (const [chave, valor] of Object.entries(parametros)) url.searchParams.set(chave, valor);
   url.searchParams.set("auth", token);
   const resposta = await fetch(url, {
     method: metodo,
@@ -83,8 +86,21 @@ export async function requisitar<T>(
   const valor = await resposta.json();
   if (autenticacao.currentUser?.uid !== conta.uid || epoca !== epocaCache)
     throw Error("Sessão alterada.");
-  if (metodo !== "GET") invalidar(caminho);
+  if (metodo !== "GET" && caminho) invalidar(caminho);
   return valor as T;
+}
+// Atualização multi-caminho: o banco aplica tudo ou nada, avaliando as regras de cada caminho
+// sobre o estado resultante. Usada para manter equipes, índice, fotos e auditoria coerentes.
+export async function atualizarRaiz(atualizacoes: Record<string, unknown>) {
+  const caminhos = Object.keys(atualizacoes);
+  if (!caminhos.length || caminhos.some((c) => !c || c.startsWith("/") || /[.#$[\]]/.test(c)))
+    throw Error("Atualização inválida.");
+  await requisitar("", "PATCH", atualizacoes);
+  for (const caminho of caminhos) invalidar(caminho);
+}
+// Consulta rasa: confirma existência sem transferir o conteúdo (ex.: votos da edição).
+export async function existe(caminho: string) {
+  return (await requisitar<unknown>(caminho, "GET", undefined, { shallow: "true" })) !== null;
 }
 export function consultar<T>(caminho: string): Promise<T> {
   const chave = `${autenticacao.currentUser?.uid}:${caminho}`;

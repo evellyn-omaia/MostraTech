@@ -17,6 +17,7 @@ import Login from "../autenticacao/Login";
 import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { enderecoPublico } from "../administrativo/enderecoPublico";
 import Organizacao from "../administrativo/Cursos";
+import Equipes from '../administrativo/Equipes';
 vi.mock("../organizacao/Mostra", () => ({ useMostra: vi.fn() }));
 vi.mock("../autenticacao/Sessao", () => ({ useSessao: vi.fn() }));
 vi.mock("../configuracoes/firebase", () => ({
@@ -33,6 +34,7 @@ vi.mock("firebase/auth", () => ({
   signOut: vi.fn().mockResolvedValue(undefined),
   signInWithEmailAndPassword: vi.fn(),
   sendPasswordResetEmail: vi.fn(),
+  sendEmailVerification: vi.fn(),
 }));
 const mostraVazia = () => ({
   organizacaoCarregando: false,
@@ -145,7 +147,8 @@ beforeEach(() => {
   sessionStorage.setItem("instrucoes:visitante:sessao", "sim");
   vi.mocked(useMostra).mockReturnValue(mostraVazia());
   vi.mocked(useSessao).mockReturnValue({
-    conta: { uid: "visitante" } as ReturnType<typeof useSessao>["conta"],
+    conta: { uid: "visitante", email: "visitante@example.test", emailVerified: true } as ReturnType<typeof useSessao>["conta"],
+    verificado: true,
     usuario: null,
     carregando: false,
     erro: "",
@@ -160,6 +163,39 @@ beforeEach(() => {
   vi.mocked(executar).mockResolvedValue(
     {} as Awaited<ReturnType<typeof executar>>,
   );
+});
+it('equipes ativas são padrão; filtro exibe arquivadas',()=>{
+  const mostra=mostraComProjetos();mostra.equipes[1].ativa=false;vi.mocked(useMostra).mockReturnValue(mostra);
+  mostrar(<Equipes />);expect(screen.queryByText('Segundo projeto')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Filtrar situação das equipes'),{target:{value:'arquivadas'}});
+  expect(screen.getByText('Segundo projeto')).toBeTruthy();expect(screen.queryByText('SmartFlow')).toBeNull();
+});
+it('exclusão pede confirmação e bloqueia equipe com votos',()=>{
+  const mostra=mostraComProjetos();mostra.votacao.situacao='pausado' as typeof mostra.votacao.situacao;
+  vi.mocked(useMostra).mockReturnValue(mostra);vi.mocked(useRegistro).mockReturnValue({dados:{eleitor:{tarde:{equipeId:'alfa'}}},carregando:false,erro:'',atualizando:false,confirmado:true});
+  mostrar(<Equipes />);fireEvent.click(screen.getAllByRole('button',{name:'Excluir equipe'})[0]);
+  expect(screen.getByRole('dialog').textContent).toContain('SmartFlow');expect(screen.getByText(/A edição já possui votos/)).toBeTruthy();
+  expect((screen.getByRole('button',{name:'Confirmar exclusão'}) as HTMLButtonElement).disabled).toBe(true);expect(executar).not.toHaveBeenCalled();
+});
+it('votação aberta impede arquivamento na confirmação',()=>{
+  vi.mocked(useMostra).mockReturnValue(mostraComProjetos());mostrar(<Equipes />);
+  fireEvent.click(screen.getAllByRole('button',{name:'Arquivar equipe'})[0]);
+  expect(screen.getByText('Pause ou encerre a votação antes de excluir ou arquivar uma equipe.')).toBeTruthy();
+  expect((screen.getByRole('button',{name:'Confirmar arquivamento'}) as HTMLButtonElement).disabled).toBe(true);
+});
+it('modalidade docente recalcula classificação e reage a novos votos em tempo real',()=>{
+  vi.mocked(useMostra).mockReturnValue(mostraComProjetos());
+  const dados={p1:{tarde:{equipeId:'alfa',perfilVotante:'publico'}},p2:{tarde:{equipeId:'alfa',perfilVotante:'publico'}},d1:{tarde:{equipeId:'beta',perfilVotante:'professor'}}};
+  vi.mocked(useRegistro).mockReturnValue({dados,erro:'',carregando:false,atualizando:false,confirmado:true});
+  const tela=mostrar(<Dashboard/>);
+  expect(screen.getByLabelText('Resultado de SmartFlow').textContent).toContain('1º');
+  fireEvent.change(screen.getByLabelText('Modalidade de classificação'),{target:{value:'professor'}});
+  expect(screen.getByLabelText('Resultado de Segundo projeto').textContent).toContain('1º');
+  expect(screen.getByLabelText('Resultado de Segundo projeto').textContent).toContain('100.0%');
+  vi.mocked(useRegistro).mockReturnValue({dados:{...dados,d2:{tarde:{equipeId:'alfa',perfilVotante:'professor'}},d3:{tarde:{equipeId:'alfa',perfilVotante:'professor'}}},erro:'',carregando:false,atualizando:false,confirmado:true});
+  tela.rerender(<MemoryRouter><Dashboard/></MemoryRouter>);
+  expect(screen.getByLabelText('Resultado de SmartFlow').textContent).toContain('1º');
+  expect(screen.getByLabelText('Resultado de SmartFlow').textContent).toContain('66.7%');
 });
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 describe("Modelo compacto e fluxo público", () => {
@@ -248,13 +284,18 @@ describe("Modelo compacto e fluxo público", () => {
   });
 });
 describe("Administração sem cadastro de eventos", () => {
-  it("não envia abertura oficial sem confirmação das regras essenciais", async () => {
+  it("não agenda sem verificações aprovadas; só há dois botões operacionais e nenhum seletor de situação", async () => {
     mostrar(<Dashboard />);
-    fireEvent.click(screen.getByText("Controle da votação"));
-    const formulario = screen.getByRole("button", { name: "Salvar controle da votação" }).closest("form")!;
-    fireEvent.change(formulario.querySelector('[name="situacao"]')!, { target: { value: "aberto" } });
+    expect(document.querySelector('[name="situacao"]')).toBeNull();
+    expect(screen.queryByRole("button", { name: /Iniciar/ })).toBeNull();
+    expect((screen.getByRole("button", { name: "Pausar votação" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Encerrar votação" }) as HTMLButtonElement).disabled).toBe(true);
+    const formulario = screen.getByRole("button", { name: "Salvar horários" }).closest("form")!;
+    fireEvent.change(screen.getByLabelText("Data e horário de início"), { target: { value: "2099-01-01T08:00" } });
+    fireEvent.change(screen.getByLabelText("Data e horário de encerramento"), { target: { value: "2099-01-01T12:00" } });
+    expect(screen.getByText(/Cadastre ao menos uma equipe ativa/)).toBeTruthy();
     fireEvent.submit(formulario);
-    await waitFor(() => expect(screen.getByText("Não foi possível concluir.")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Resolva as verificações pendentes antes de salvar os horários.")).toBeTruthy());
     expect(executar).not.toHaveBeenCalled();
   });
   it("Organização apresenta tabelas por prédio, turnos ordenados e preserva associações", () => {
@@ -280,6 +321,38 @@ describe("Administração sem cadastro de eventos", () => {
       predioId: "automotiva",
       associado: true,
     });
+  });
+  it.each(["planejamento", "aberto", "pausado", "encerrado"] as const)(
+    "Organização mantém associações editáveis com a votação %s e confirma a desativação com equipes",
+    async (situacao) => {
+      const mostra = mostraComProjetos();
+      mostra.votacao.situacao = situacao as typeof mostra.votacao.situacao;
+      vi.mocked(useMostra).mockReturnValue(mostra);
+      vi.mocked(executar).mockResolvedValue({ data: { salvo: true } });
+      mostrar(<Organizacao />);
+      expect(screen.getByText(/preservam os votos já\s+registrados/)).toBeTruthy();
+      const caixas = screen.getAllByRole("checkbox") as HTMLInputElement[];
+      expect(caixas.every((c) => !c.disabled)).toBe(true);
+      fireEvent.click(screen.getByRole("checkbox", { name: "Mecatrônica · Mecânica · Tarde" }));
+      // Há equipes nessa associação: nada é gravado antes da confirmação.
+      expect(executar).not.toHaveBeenCalled();
+      const janela = screen.getByRole("dialog", { name: "Desativar associação" });
+      expect(janela.textContent).toContain("2 equipes cadastradas");
+      expect(janela.textContent).toContain("Nenhuma equipe, fotografia ou voto será excluído");
+      fireEvent.click(screen.getByRole("button", { name: "Desativar associação" }));
+      expect(executar).toHaveBeenCalledWith("administrar", {
+        operacao: "associarCurso", cursoId: "mecanica", turnoId: "tarde", predioId: "mecatronica", associado: false,
+      });
+      await waitFor(() => expect(screen.getByText(/Associação desativada/)).toBeTruthy());
+    },
+  );
+  it("Organização apresenta falha específica ao alterar associação", async () => {
+    const mostra = mostraComProjetos();
+    vi.mocked(useMostra).mockReturnValue(mostra);
+    vi.mocked(executar).mockRejectedValue(Error("O banco recusou a alteração da associação."));
+    mostrar(<Organizacao />);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Automotiva · Mecânica · Noite" }));
+    await waitFor(() => expect(screen.getByText(/Não foi possível ativar a associação/)).toBeTruthy());
   });
   it("QR Codes ficam somente na janela, que pode ser fechada", async () => {
     mostrar(<Organizacao />);
@@ -308,7 +381,7 @@ describe("Administração sem cadastro de eventos", () => {
     expect(
       screen.getByRole("heading", { name: "Dashboard" }),
     ).toBeTruthy();
-    expect(screen.getByText("Controle da votação")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Controle de votação" })).toBeTruthy();
     expect(screen.getByText("Carregando resultados…")).toBeTruthy();
     fireEvent.click(screen.getByRole("link", { name: "Organização" }));
     expect(screen.getByRole("heading", { name: "Organização" })).toBeTruthy();
@@ -316,11 +389,30 @@ describe("Administração sem cadastro de eventos", () => {
   it("dashboard mostra três zeros e continua navegável com banco vazio", () => {
     mostrar(<Dashboard />);
     expect(screen.getByRole("heading", { name: "Dashboard" })).toBeTruthy();
-    expect(screen.getAllByText("0")).toHaveLength(3);
+    expect(screen.getAllByText("0")).toHaveLength(7);
     expect(screen.queryByText(/Nenhum evento/)).toBeNull();
     expect(
       screen.getByRole("button", { name: "Exportar resultados" }),
     ).toBeTruthy();
+  });
+  it("exportação: menu com três formatos e escolha entre todos e filtrados", async () => {
+    const criar = vi.fn(() => "blob:teste");
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: criar, revokeObjectURL: vi.fn() }));
+    const clique = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    mostrar(<Dashboard />);
+    const botao = screen.getByRole("button", { name: "Exportar resultados" });
+    expect(botao.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(botao);
+    expect(botao.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getAllByRole("button").map((b) => b.textContent?.trim()).filter((t) => t?.startsWith("Exportar ") && t !== "Exportar resultados"))
+      .toEqual(["Exportar Excel (.xlsx)", "Exportar PDF (.pdf)", "Exportar CSV (.csv)"]);
+    expect((screen.getByRole("radio", { name: "Exportar todos os resultados" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: "Exportar somente os resultados filtrados" }));
+    fireEvent.click(screen.getByRole("button", { name: "Exportar CSV (.csv)" }));
+    await waitFor(() => expect(clique).toHaveBeenCalled());
+    expect((clique.mock.contexts[0] as HTMLAnchorElement).download).toBe("amostratec-resultados-filtrados.csv");
+    expect(screen.queryByRole("group", { name: "Opções de exportação" })).toBeNull();
+    clique.mockRestore();
   });
   it("existem somente Dashboard, Equipes e Cursos na navegação principal", () => {
     mostrar(<Administracao />, "/admin");
@@ -468,9 +560,9 @@ it("dashboard não apresenta padrões como dados reais enquanto a edição está
   vi.mocked(useMostra).mockReturnValue({ ...mostraVazia(), votacaoCarregando: true, votacaoDisponivel: false, equipesCarregando: true, equipesDisponiveis: false });
   vi.mocked(useRegistro).mockReturnValue({ dados: null, recebido: false, carregando: false, atualizando: false, confirmado: false, erro: "" });
   const tela = mostrar(<Dashboard />);
-  expect([...tela.container.querySelectorAll(".indicadores strong")].map(e => e.textContent)).toEqual(["…", "…", "…"]);
-  expect(screen.getByText("Carregando controle da votação…")).toBeTruthy();
-  expect(screen.queryByText("Em preparação")).toBeNull();
+  expect([...tela.container.querySelectorAll(".indicadores strong")].map(e => e.textContent)).toEqual(Array(7).fill('…'));
+  expect(screen.getByText("Carregando controle de votação…")).toBeTruthy();
+  expect(screen.queryByText("Não agendada")).toBeNull();
   expect(screen.queryByText("Não definido")).toBeNull();
   expect(screen.queryByText("Aguardando votação")).toBeNull();
 });
@@ -478,12 +570,30 @@ it("dashboard encerra carregamento quando os dados nunca chegaram e houve falha"
   vi.mocked(useMostra).mockReturnValue({ ...mostraVazia(), votacaoDisponivel: false, equipesDisponiveis: false, erro: "Sem conexão" });
   vi.mocked(useRegistro).mockReturnValue({ dados: null, recebido: false, carregando: false, atualizando: false, confirmado: false, erro: "Sem conexão" });
   const tela = mostrar(<Dashboard />);
-  expect([...tela.container.querySelectorAll(".indicadores strong")].map(e => e.textContent)).toEqual(["—", "—", "—"]);
+  expect([...tela.container.querySelectorAll(".indicadores strong")].map(e => e.textContent)).toEqual(Array(7).fill('—'));
   expect(screen.queryByText("Carregando resultados…")).toBeNull();
-  expect(screen.getByText("Controle da votação indisponível. Tente novamente.")).toBeTruthy();
+  expect(screen.getByText("Controle de votação indisponível. Tente novamente.")).toBeTruthy();
 });
 
 describe("Instruções e detalhes", () => {
+  it("e-mail não confirmado: fica nas instruções com a verificação e a votação bloqueada até confirmar", () => {
+    sessionStorage.clear();
+    vi.mocked(useMostra).mockReturnValue(mostraComProjetos());
+    const naoVerificada = { conta: { uid: "visitante", email: "visitante@example.test", emailVerified: false } as ReturnType<typeof useSessao>["conta"],
+      usuario: null, carregando: false, erro: "", verificado: false, sincronizar: vi.fn() };
+    vi.mocked(useSessao).mockReturnValue(naoVerificada);
+    const tela = mostrar(<FluxoVotacao />, "/equipes?predio=mecatronica&categoria=tarde");
+    expect(screen.getByRole("heading", { name: "Como funciona a votação?" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Confirme seu e-mail" })).toBeTruthy();
+    expect((screen.getByRole("button", { name: /Começar votação/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Votar neste projeto" })).toBeNull();
+    // Confirmado pela sessão (sem novo login): botão liberado e só o indicador verde.
+    vi.mocked(useSessao).mockReturnValue({ ...naoVerificada, verificado: true });
+    tela.rerender(<MemoryRouter initialEntries={["/instrucoes"]}><FluxoVotacao /></MemoryRouter>);
+    expect(screen.getByText("E-mail verificado com sucesso.")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Confirme seu e-mail" })).toBeNull();
+    expect((screen.getByRole("button", { name: /Começar votação/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
   it("volta dos prédios às instruções sem sair ou perder o prédio do QR", () => {
     mostrar(<FluxoVotacao />, "/predios?predio=automotiva");
     fireEvent.click(screen.getByRole("link", { name: "Voltar" }));

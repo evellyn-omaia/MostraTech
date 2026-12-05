@@ -12,7 +12,10 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "exceljs": "^4.4.0",
     "firebase": "^13.4.0",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lucide-react": "^1.86.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
