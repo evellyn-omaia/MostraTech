@@ -41,9 +41,9 @@ let navegador;
 const resultados=[];
 async function login(p,c=admin) { await p.getByLabel("E-mail",{exact:true}).fill(c.email); await p.getByLabel("Senha",{exact:true}).fill(senha); const t=performance.now(); await p.getByRole("button",{name:"Entrar",exact:true}).click(); if(c!==admin) { await expect(p.getByRole("heading",{name:"Como funciona a votação?",exact:true})).toBeVisible(); await p.getByRole("button",{name:/(?:Começar|Continuar) votação/}).click(); } await expect(p.getByRole("heading",{name:c===admin?"Dashboard":"Selecione o prédio",exact:true})).toBeVisible(); return Math.round(performance.now()-t); }
 async function conferir(p) {
-  await expect(p.locator(".indicadores strong")).toHaveText(["1","1","1"],{timeout:12000});
-  await expect(p.locator(".resumo-votacao .situacao")).toHaveText("Aberta");
-  await expect(p.locator(".resumo-votacao dd").first()).not.toHaveText("Não definido");
+  await expect(p.locator(".indicadores strong")).toHaveText(["1","1","1","1","0","1","0"],{timeout:12000});
+  await expect(p.locator(".painel-controle .estado-votacao")).toHaveText("Aberta");
+  await expect(p.locator(".resumo-controle dd").nth(1)).not.toHaveText("Não definido");
   await expect(p.locator(".linha-ranking").getByText(/Projeto já cadastrado/)).toBeVisible();
 }
 try {
@@ -69,10 +69,10 @@ try {
     if(!transporteBloqueado) {
       await ctx.setOffline(true);
       await expect(p.getByText(/Sem conexão|Conexão interrompida/).first()).toBeVisible({timeout:15000});
-      await expect(p.locator(".indicadores strong")).toHaveText(["1","1","1"]);
+      await expect(p.locator(".indicadores strong")).toHaveText(["1","1","1","1","0","1","0"]);
       await db("equipes/segunda", {id:"segunda",eventoId:"amostratec",nomeProjeto:"Projeto durante desconexão",descricao:"Atualização remota",categoriaId,predioId:"mecatronica",ativa:true,fotoUrl:"",criadoEm:1,atualizadoEm:1});
       await ctx.setOffline(false);
-      await expect(p.locator(".indicadores strong")).toHaveText(["2","1","1"],{timeout:15000});
+      await expect(p.locator(".indicadores strong")).toHaveText(["2","1","1","1","0","1","0"],{timeout:15000});
       await db("equipes/segunda",null);
       await conferir(p);
     }
@@ -91,9 +91,9 @@ try {
     let liberar;const espera=new Promise(resolve=>{liberar=resolve;});
     await p.route("http://127.0.0.1:9000/**",async r=>{if(r.request().url().includes("/configuracoes/mostra.json"))await espera;await r.continue();});
     await p.goto(origem);await login(p);
-    await expect(p.locator(".indicadores strong")).toHaveText(["1","…","…"]);
-    await expect(p.getByText("Carregando controle da votação…")).toBeVisible();
-    await expect(p.getByText("Em preparação",{exact:true})).toHaveCount(0);await p.screenshot({path:"test-results/inicializacao-edicao-atrasada.png",fullPage:true});
+    await expect(p.locator(".indicadores strong")).toHaveText(["1","…","…","…","…","…","…"]);
+    await expect(p.getByText("Carregando controle de votação…")).toBeVisible();
+    await expect(p.getByText("Não agendada",{exact:true})).toHaveCount(0);await p.screenshot({path:"test-results/inicializacao-edicao-atrasada.png",fullPage:true});
     await p.getByRole("link",{name:"Equipes",exact:true}).click();
     await expect(p.getByRole("heading",{name:"Projeto já cadastrado",exact:true})).toBeVisible();
     liberar();await p.getByRole("link",{name:"Dashboard",exact:true}).click();await conferir(p);

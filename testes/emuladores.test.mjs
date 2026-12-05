@@ -23,7 +23,7 @@ async function db(
   );
 }
 async function conta(nome, verificado = true) {
-  const email = `${nome}-${Date.now()}@example.test`,
+  const email = `${nome}-${Date.now()}@${nome === 'professor' ? 'docente.senai.br' : 'example.test'}`,
     password = "senha-teste-123";
   const r = await fetch(`${auth}/accounts:signUp?key=fake`, {
     method: "POST",
@@ -61,7 +61,7 @@ const recusa = async (r) =>
   );
 const sucesso = async (r) => assert.equal(r.status, 200, await r.text());
 test(
-  "Security Rules reais: REST + Authentication, sem Functions",
+  "Security Rules reais: REST + Authentication, votos gravados diretamente pelo cliente",
   { skip: !process.env.FIREBASE_EMULATOR_HUB, timeout: 120000 },
   async (t) => {
     assert.match(
@@ -416,13 +416,10 @@ test(
           criadoEm: timestamp,
           atualizadoEm: timestamp,
         };
-        await sucesso(
-          await db("equipes/nova", {
-            method: "PUT",
-            body: nova,
-            token: admin.idToken,
-          }),
-        );
+        // Equipe nova sem o índice de projetos ativos é recusada; com ele, gravada atomicamente.
+        await recusa(await db("equipes/nova", { method: "PUT", body: nova, token: admin.idToken }));
+        await sucesso(await db("", { method: "PATCH", token: admin.idToken, body: {
+          "equipes/nova": nova, "configuracoes/amostratec/projetosAtivos/categoria/mecatronica/nova": true } }));
         for (const extra of [
           { nomeProjeto: "" },
           { descricao: "" },
@@ -471,7 +468,7 @@ test(
         await recusa(
           await db("equipes/nova", { method: "DELETE", token: admin.idToken }),
         );
-        await sucesso(
+        await recusa(
           await db("equipes/nova", {
             method: "PATCH",
             body: { ativa: false, atualizadoEm: timestamp },
@@ -506,6 +503,11 @@ test(
             token: admin.idToken,
           }),
         );
+        // Sem Functions, o administrador agenda diretamente; as regras verificam horários e projetos.
+        await recusa(await db("configuracoes/amostratec/votacao", { method: "PUT", token: admin.idToken,
+          body: { situacao: "aberto", regrasConfirmadas: true, inicioVotacao: Date.now() - 60000, fimVotacao: Date.now() - 1000 } }));
+        await recusa(await db("configuracoes/amostratec/votacao", { method: "PUT", token: publico.idToken,
+          body: { situacao: "aberto", regrasConfirmadas: true, inicioVotacao: Date.now() - 60000, fimVotacao: Date.now() + 600000 } }));
         await sucesso(
           await db("configuracoes/amostratec/votacao", {
             method: "PUT",
@@ -587,7 +589,6 @@ test(
         await sucesso(await enviar());
         await alterar("configuracoes/amostratec/votacao/situacao", "pausado");
         for (const extra of [
-          { ativa: false },
           { predioId: "automotiva" },
           { categoriaId: "outra" },
           { eventoId: "outro" },
@@ -599,12 +600,16 @@ test(
               token: admin.idToken,
             }),
           );
-        await recusa(
+        // Associações deixaram de ser congeladas: desativar após votos preserva os votos registrados.
+        const votosCongelados = await (await db("votos/amostratec")).json();
+        await sucesso(
           await db(
             "configuracoes/amostratec/associacoes/mecatronica/categoria",
             { method: "PUT", body: false, token: admin.idToken },
           ),
         );
+        assert.deepEqual(await (await db("votos/amostratec")).json(), votosCongelados);
+        assert.ok(Object.keys(votosCongelados || {}).length > 0);
         await recusa(
           await db(
             "configuracoes/amostratec/categoriasPorCursoTurno/mecanica_tarde",
@@ -624,6 +629,10 @@ test(
             token: admin.idToken,
           }),
         );
+        // Arquivamento durante a pausa preserva os votos já registrados.
+        const votosAntes = await (await db("votos", { operador: true })).json();
+        await sucesso(await db("equipes/equipe", { method: "PATCH", body: { ativa: false, atualizadoEm: timestamp }, token: admin.idToken }));
+        assert.deepEqual(await (await db("votos", { operador: true })).json(), votosAntes);
       },
     );
     await t.test("nova equipe durante votação aberta preserva votos e estrutura existentes", async () => {
@@ -631,10 +640,10 @@ test(
       await sucesso(await enviar());
       const votosAntes = await (await db("votos", { operador: true })).json();
       const nova = { ...equipe, id: "nova-aberta", criadoEm: timestamp, atualizadoEm: timestamp };
-      for (const token of [publico.idToken, professor.idToken]) {
-        await recusa(await db("equipes/nova-aberta", { method: "PUT", body: nova, token }));
-      }
-      await sucesso(await db("equipes/nova-aberta", { method: "PUT", body: nova, token: admin.idToken }));
+      const criarNova = (token) => db("", { method: "PATCH", token, body: {
+        "equipes/nova-aberta": nova, "configuracoes/amostratec/projetosAtivos/categoria/mecatronica/nova-aberta": true } });
+      for (const token of [publico.idToken, professor.idToken]) await recusa(await criarNova(token));
+      await sucesso(await criarNova(admin.idToken));
       await recusa(await db("equipes/nova-aberta", { method: "PATCH", body: { ativa: false, atualizadoEm: timestamp }, token: admin.idToken }));
       await recusa(await db("equipes/nova-aberta", { method: "DELETE", token: admin.idToken }));
       await recusa(await db("equipes/invalida", { method: "PUT", body: { ...nova, id: "invalida", categoriaId: "inexistente" }, token: admin.idToken }));

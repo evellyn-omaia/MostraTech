@@ -12,6 +12,7 @@ import {
 import { autenticacao, firebaseConfigurado } from "../configuracoes/firebase";
 import { mensagem } from "../servicos/dados";
 import { Aviso, Marca } from "../componentes/Interface";
+import { registrarEnvio } from "../servicos/verificacaoEmail";
 export default function Login() {
   const [email, definirEmail] = useState("");
   const [senha, definirSenha] = useState("");
@@ -45,6 +46,7 @@ export default function Login() {
         senha,
       );
       await sendEmailVerification(credencial.user);
+      registrarEnvio(credencial.user.uid);
     } catch (erro) {
       definirAviso(mensagem(erro));
     } finally {
@@ -154,6 +156,7 @@ export default function Login() {
           >
             Esqueci minha senha
           </button></div>
+          <p className="contexto orientacao-professor">Professores do SENAI devem utilizar seu e-mail institucional (@docente.senai.br) para participar da votação dos professores.</p>
         </form>
       </section>
     </main>
